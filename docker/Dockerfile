@@ -5,15 +5,14 @@ LABEL maintainer2="Erwin Lejeune <erwin.lejeune15@gmail.com>"
 
 WORKDIR /app
 
-COPY package.json /.
-COPY docker/entrypoint.sh /.
-COPY tsconfig.json /.
-COPY tsconfig.node.json /.
-COPY vite.config.ts /.
+# Install dependencies first so they are cached between source changes.
+COPY package.json package-lock.json ./
+RUN npm ci
 
-RUN npm install
-RUN npm run build
+COPY . .
 
 EXPOSE 8080
 
-CMD ["npm", "run", "dev", "--host"]
+# The `--` passes the flags to Vite instead of npm. Without it Vite binds to
+# localhost inside the container and the published port is unreachable.
+CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--port", "8080"]

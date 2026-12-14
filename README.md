@@ -44,7 +44,7 @@ Before you begin, make sure you have the following software installed on your sy
 3. Run the following command to build the Docker image using the provided Dockerfile:
 
    ```bash
-   docker-compose -f docker/docker-compose.yml build
+   docker-compose -f docker/docker-compose.yaml build
    ```
 
    This command will use the `Dockerfile` located in the `docker` directory to build the Docker image named `trackdrop`.
@@ -54,10 +54,10 @@ Before you begin, make sure you have the following software installed on your sy
 1. After successfully building the Docker image, you can run the Docker container using the following command:
 
    ```bash
-   docker-compose -f docker/docker-compose.yml up
+   docker-compose -f docker/docker-compose.yaml up
    ```
 
-2. Once the container is up and running, you can access the TrackDrop application by opening a web browser and navigating to `http://localhost:5173`.
+2. Once the container is up and running, you can access the TrackDrop application by opening a web browser and navigating to `http://localhost:8080`.
 
 ### Stopping and Removing the Container
 
@@ -66,13 +66,13 @@ When you're done using the TrackDrop application, you can stop and remove the Do
 1. Run the following command to stop and remove the Docker container:
 
    ```bash
-   docker-compose -f docker/docker-compose.yml down
+   docker-compose -f docker/docker-compose.yaml down
    ```
 
 ### Additional Notes
 
 - If you want to make changes to the application code, you can do so in your local project directory, and the changes will be reflected in the running Docker container.
-- The Docker container exposes the application on port 8080. You can modify the `docker-compose.yml` file to change the port mapping if needed.
+- The Docker container exposes the application on port 8080. You can modify the `docker/docker-compose.yaml` file to change the port mapping if needed.
 
 ---
 
