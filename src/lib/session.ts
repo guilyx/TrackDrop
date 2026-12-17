@@ -109,7 +109,7 @@ class SessionStore {
     this.set({ gas, journey, phase: 'airdrops' });
 
     // 4. Airdrops: look for claims, then price them.
-    const claims = sample ? sampleClaims() : await this.fetchClaims(data, address, apiKey);
+    const claims = sample ? sampleClaims() : await this.fetchClaims(address, apiKey);
     const results = evaluateAll(data, claims);
     await priceAirdrops(results);
     this.set({ airdrops: results, phase: 'ready' });
@@ -118,23 +118,14 @@ class SessionStore {
     if (journey && !sample) this.loadNames(journey);
   }
 
-  async fetchClaims(data: WalletData, address: string, apiKey?: string) {
+  async fetchClaims(address: string, apiKey?: string) {
     const out: Record<string, TokenTransfer[] | undefined> = {};
     await Promise.all(
       AIRDROPS.map(async (def) => {
         const chain = CHAIN_BY_ID.get(def.claimChainId);
         if (!chain) return;
-        // A claim is a transaction the wallet sends. If we read the claim chain and the wallet
-        // sent nothing during the claim window, there is nothing to look up.
-        const claimChain = data.chains.find((c) => c.chainId === def.claimChainId);
-        if (claimChain?.status === 'done') {
-          const start = Date.parse(def.claimStart) / 1000 - 86400;
-          const end = def.claimEnd ? Date.parse(def.claimEnd) / 1000 : start + 400 * 86400;
-          if (!claimChain.txs.some((t) => t.ts >= start && t.ts <= end)) {
-            out[def.id] = [];
-            return;
-          }
-        }
+        // No shortcut on "the wallet sent nothing during the claim window": claims sent by relayers,
+        // smart wallets and claim bots still land in this wallet.
         for (const source of usableSources(chain, Boolean(apiKey))) {
           try {
             out[def.id] = await fetchTokenTransfers(chain, source, address, def.token, { apiKey, signal: this.ctrl.signal });
@@ -189,10 +180,12 @@ async function priceAirdrops(results: AirdropResult[]) {
     results.map(async (r) => {
       const amount = r.claim?.amount ?? r.estAmount;
       if (!amount) return;
-      const at = r.claim?.ts ?? Date.parse(r.def.claimStart) / 1000;
       if (r.def.binance) {
-        const p = await priceOnDay(r.def.binance, at);
-        if (p !== undefined) r.claimUsd = amount * p;
+        // Price each tranche on its own day.
+        const parts = r.claimParts ?? (r.claim ? [r.claim] : [{ amount, ts: Date.parse(r.def.claimStart) / 1000 }]);
+        const priced = await Promise.all(parts.map(async (p) => ((await priceOnDay(r.def.binance!, p.ts)) ?? NaN) * p.amount));
+        const total = priced.reduce((s, v) => s + v, 0);
+        if (Number.isFinite(total)) r.claimUsd = total;
       }
       const now = spot[r.def.coingecko] ?? (r.def.binance ? await binanceSpot(r.def.binance) : undefined);
       if (now !== undefined) r.todayUsd = amount * now;

@@ -96,7 +96,11 @@ export async function loadGasPrices(gasTokens: Chain['gas'][]): Promise<GasPrice
   };
 }
 
-/** Daily close of a Binance pair on the day of `ts`, or undefined if Binance doesn't list it. */
+/**
+ * Volume-weighted average price of a Binance pair on the UTC day of `ts`, or undefined if Binance
+ * didn't list it then. VWAP rather than the close, because claim days are usually the most volatile
+ * day of a token's life.
+ */
 export async function priceOnDay(symbol: string, ts: number): Promise<number | undefined> {
   try {
     const start = Math.floor(ts / 86400) * 86400 * 1000;
@@ -105,7 +109,9 @@ export async function priceOnDay(symbol: string, ts: number): Promise<number | u
     });
     // Binance returns the first candle at or after startTime; ignore it if the pair listed much later.
     if (!rows.length || rows[0][0] - start > 10 * 86400 * 1000) return undefined;
-    return Number(rows[0][4]);
+    const base = Number(rows[0][5]);
+    const quote = Number(rows[0][7]);
+    return base > 0 ? quote / base : Number(rows[0][4]);
   } catch {
     return undefined;
   }

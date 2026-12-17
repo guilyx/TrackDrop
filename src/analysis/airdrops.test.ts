@@ -67,6 +67,27 @@ describe('evaluateAirdrop', () => {
     expect(r.claim?.amount).toBe(400);
   });
 
+  it('counts a claim sent by someone else (relayer, claim bot) when tokens come from the distributor', () => {
+    const r = evaluateAirdrop(def, wallet({ 10: [tx('2022-01-01T00:00:00Z'), tx('2022-02-01T00:00:00Z')] }), [claimTransfer('0xrelayed', '2022-06-03T10:00:00Z')]);
+    expect(r.status).toBe('claimed');
+  });
+
+  it('counts mints from 0x0 for tokens minted on claim, and sums tranches', () => {
+    const zero = '0x0000000000000000000000000000000000000000';
+    const d: AirdropDef = { ...def, distributors: ['0x00000000000000000000000000000000000000d9'], mintOnClaim: true };
+    const parts = [
+      { ...claimTransfer('0xa', '2022-06-01T10:00:00Z'), from: zero, amount: 1000 },
+      { ...claimTransfer('0xb', '2022-07-01T10:00:00Z'), from: zero, amount: 59 },
+    ];
+    const r = evaluateAirdrop(d, wallet({ 10: [tx('2022-01-01T00:00:00Z')] }), parts);
+    expect(r.status).toBe('claimed');
+    expect(r.claim?.amount).toBe(1059);
+    expect(r.claimParts).toHaveLength(2);
+    // A mint is not a claim for tokens that don't mint on claim.
+    const plain = evaluateAirdrop({ ...d, mintOnClaim: false }, wallet({ 10: [tx('2022-01-01T00:00:00Z')] }), parts);
+    expect(plain.status).not.toBe('claimed');
+  });
+
   it('ignores a transfer of the token outside the claim window', () => {
     const r = evaluateAirdrop(def, wallet({ 10: [tx('2022-01-01T00:00:00Z'), tx('2022-02-01T00:00:00Z')] }), [claimTransfer('0xbought', '2024-01-01T00:00:00Z')]);
     expect(r.status).toBe('eligible');

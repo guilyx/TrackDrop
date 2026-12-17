@@ -43,6 +43,8 @@ export interface AirdropDef {
   token: string;
   /** Contracts the claim transaction went to, or that sent the tokens. */
   distributors?: string[];
+  /** The claim mints the token straight to the recipient (transfer from 0x0). */
+  mintOnClaim?: boolean;
   snapshot: string;
   claimStart: string;
   claimEnd?: string;
@@ -110,7 +112,8 @@ export const AIRDROPS: AirdropDef[] = [
     distributors: ['0x0fd829C3365A225FB9226e75c97c3A114bD3199e', '0x639192D54431F8c816368D3FB4107Bc168d0E871', '0x01d3348601968aB85b4bb028979006eac235a588'],
     snapshot: '2021-07-26T00:00:00Z',
     claimStart: '2021-09-08T00:00:00Z',
-    claimEnd: '2030-01-01T00:00:00Z',
+    // The same treasury later paid trading rewards; only count the first months of claims.
+    claimEnd: '2021-12-31T00:00:00Z',
     rule: {
       kind: 'contracts',
       contracts: ['0x1E0447b19BB6EcFdAe1e4AE1694b0C3659614e4e', '0xD54f502e184B6B739d7D27a6410a67dc462D69c8'],
@@ -226,6 +229,7 @@ export const AIRDROPS: AirdropDef[] = [
     claimChainId: 324,
     token: '0x5A7d6b2F92C77FAD6CCaBd7EE0624E64907Eaf3E',
     distributors: ['0x66Fd4FC8FA52c9bec2AbA368047A0b27e24ecfe4', '0xb294F411cB52c7C6B6c0B0b61DBDf398a8b0725d', '0xf29D698E74EF1904BCFDb20Ed38f9F3EF0A89E5b'],
+    mintOnClaim: true,
     snapshot: '2024-03-24T00:00:00Z',
     claimStart: '2024-06-17T00:00:00Z',
     claimEnd: '2025-01-03T00:00:00Z',
