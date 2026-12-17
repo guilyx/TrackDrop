@@ -46,7 +46,9 @@ export async function fetchClaimsFor(def: AirdropDef, address: string, opts: { a
     const results = await Promise.all(
       targets.map(async (t) => {
         const chain = getChain(t.chainId);
-        return chain ? evmTransfers(chain, address, t.token, opts.apiKey, opts.signal) : undefined;
+        if (!chain) return undefined;
+        const rows = await evmTransfers(chain, address, t.token, opts.apiKey, opts.signal);
+        return rows?.map((r) => ({ ...r, chainId: chain.id }));
       }),
     );
     if (results.every((r) => r === undefined)) return undefined;

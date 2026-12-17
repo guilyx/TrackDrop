@@ -122,25 +122,36 @@ export function evaluateAirdrop(def: AirdropDef, data: WalletData, claims?: Toke
   // Solana addresses are case-sensitive; EVM and Starknet are compared lowercase.
   const me = (def.family ?? 'evm') === 'solana' ? data.address : data.address.toLowerCase();
 
-  const claimChainTxs = new Map((history(data, def.claimChainId)?.txs ?? []).map((t) => [t.hash, t]));
   const norm = (a: string) => ((def.family ?? 'evm') === 'solana' ? a : a.toLowerCase());
-  const distributors = new Set([...(def.distributors ?? []), ...(def.extraClaims ?? []).flatMap((x) => x.distributors ?? [])].map(norm));
-  const mintChains = def.mintOnClaim || def.extraClaims?.some((x) => x.mintOnClaim);
+  // Claim contracts per chain: the same address can be a different contract on another chain.
+  const targets = [
+    { chainId: def.claimChainId, distributors: def.distributors, mintOnClaim: def.mintOnClaim, mintRequiresCall: def.mintRequiresCall },
+    ...(def.extraClaims ?? []),
+  ].map((t) => ({ ...t, set: new Set((t.distributors ?? []).map(norm)) }));
+  const targetFor = (c: TokenTransfer) => targets.find((t) => String(t.chainId) === String(c.chainId ?? def.claimChainId)) ?? targets[0];
+  const ownTx = (chainId: ChainId, hash: string) => history(data, chainId)?.txs.find((t) => t.hash === hash);
+  const calledBefore = (chainId: ChainId, set: Set<string>, ts: number) =>
+    (history(data, chainId)?.txs ?? []).some((t) => set.has(t.to) && t.ts <= ts + 600 && t.ts >= ts - 3 * DAY);
+  const anyDistributors = targets.some((t) => t.set.size);
   // A detector can report "eligible, never claimed" (e.g. Jupiter's proof API with no ClaimStatus).
   const unclaimed = claims?.find((c) => c.from === ELIGIBLE_UNCLAIMED);
   const matches = (claims ?? [])
     .filter((c) => c.from !== ELIGIBLE_UNCLAIMED)
     .filter((c) => c.to === me && c.ts >= claimStart - DAY && c.ts <= claimEnd)
     .filter((c) => {
+      const t = targetFor(c);
       // Tokens sent by a known claim contract or treasury count, whoever sent the transaction:
       // many claims went through relayers, smart wallets or claim bots.
-      if (distributors.has(c.from)) return true;
-      if (mintChains && c.from === ZERO) return true;
-      const own = claimChainTxs.get(c.hash);
-      if (own && distributors.has(own.to)) return true;
+      if (t.set.has(c.from)) return true;
+      if (t.mintOnClaim && c.from === ZERO) {
+        // Some tokens are also minted by bridging (ZRO is an OFT): then the wallet must have called the claim contract just before.
+        return t.mintRequiresCall ? calledBefore(t.chainId, t.set, c.ts) : true;
+      }
+      const own = ownTx(t.chainId, c.hash);
+      if (own && t.set.has(own.to)) return true;
       // Without a known distributor, accept an arrival early in the window: one the wallet triggered
       // itself, or on Solana (where the token account history is all we have).
-      return (Boolean(own) || (def.family ?? 'evm') === 'solana') && c.ts <= claimStart + 60 * DAY && !distributors.size;
+      return (Boolean(own) || (def.family ?? 'evm') === 'solana') && c.ts <= claimStart + 60 * DAY && !anyDistributors;
     })
     .sort((a, b) => a.ts - b.ts);
   // Some drops paid out in several tranches (phases, waves): add them up.

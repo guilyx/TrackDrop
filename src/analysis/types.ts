@@ -19,6 +19,8 @@ export interface Tx {
 }
 
 export interface TokenTransfer {
+  /** Chain the transfer happened on, when a drop could be claimed on several. */
+  chainId?: ChainId;
   hash: string;
   ts: number;
   from: string;

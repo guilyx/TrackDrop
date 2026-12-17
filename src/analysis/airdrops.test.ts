@@ -189,3 +189,22 @@ describe('several wallets in one profile', () => {
     expect(r.claimParts?.map((c) => c.amount)).toEqual([400, 400]);
   });
 });
+
+describe('mints that need a prior claim call (ZRO-style OFT tokens)', () => {
+  it('counts a mint only right after the wallet called the claim contract on that chain', async () => {
+    const zero = '0x0000000000000000000000000000000000000000';
+    const claimContract = '0x00000000000000000000000000000000000000c1';
+    const d: AirdropDef = {
+      ...def,
+      claimChainId: 42161,
+      distributors: ['0x00000000000000000000000000000000000000a1'],
+      extraClaims: [{ chainId: 1, token: def.token, distributors: [claimContract], mintOnClaim: true, mintRequiresCall: true }],
+      rule: { kind: 'claim-only' },
+    };
+    const mint = { ...claimTransfer('0xm', '2022-06-10T12:00:00Z'), from: zero, chainId: 1 };
+    const bridged = evaluateAirdrop(d, wallet({ 1: [tx('2022-06-01T00:00:00Z')] }), [mint]);
+    expect(bridged.status).toBe('absent');
+    const claimed = evaluateAirdrop(d, wallet({ 1: [tx('2022-06-10T11:58:00Z', { to: claimContract })] }), [mint]);
+    expect(claimed.status).toBe('claimed');
+  });
+});
