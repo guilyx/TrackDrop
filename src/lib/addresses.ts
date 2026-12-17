@@ -83,6 +83,36 @@ export function bech32Encode(prefix: string, words: number[]): string {
   return `${prefix}1${[...words, ...checksum].map((w) => CHARSET[w]).join('')}`;
 }
 
+function convertBits(data: number[], from: number, to: number, pad: boolean): number[] | null {
+  let acc = 0;
+  let bits = 0;
+  const out: number[] = [];
+  const maxv = (1 << to) - 1;
+  for (const v of data) {
+    acc = (acc << from) | v;
+    bits += from;
+    while (bits >= to) {
+      bits -= to;
+      out.push((acc >> bits) & maxv);
+    }
+  }
+  if (pad && bits > 0) out.push((acc << (to - bits)) & maxv);
+  else if (!pad && (bits >= from || ((acc << (to - bits)) & maxv))) return null;
+  return out;
+}
+
+/** bech32 address from raw bytes, e.g. an EVM address on an ethsecp256k1 Cosmos chain (dym1…, init1…). */
+export function bytesToBech32(prefix: string, bytes: Uint8Array): string {
+  return bech32Encode(prefix, convertBits([...bytes], 8, 5, true)!);
+}
+
+export function evmToBech32(prefix: string, evm: string): string {
+  const hex = evm.slice(2);
+  const bytes = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  return bytesToBech32(prefix, bytes);
+}
+
 /** Same key, different chain: cosmos1… -> osmo1…. Only valid between chains sharing a coin type. */
 export function convertBech32(address: string, prefix: string): string | null {
   const d = bech32Decode(address);

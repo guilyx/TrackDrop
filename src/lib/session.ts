@@ -4,6 +4,7 @@ import { cachedWallet, crawlWallet, eventKey, type CrawlEvent } from './crawl.ts
 import { resolveName, reverseName } from './ens.ts';
 import { classify, splitInput } from './addresses.ts';
 import { fetchClaimsFor } from './claims.ts';
+import { hlDayPrice } from './hyperliquid.ts';
 import { currentPrices, loadGasPrices, priceOnDay, type GasPriceBook } from './prices.ts';
 import { fetchContractName } from './sources.ts';
 import { getEtherscanKey } from './storage.ts';
@@ -195,10 +196,12 @@ async function priceAirdrops(results: AirdropResult[]) {
     results.map(async (r) => {
       const amount = r.claim?.amount ?? r.estAmount;
       if (!amount) return;
-      if (r.def.binance) {
-        // Price each tranche on its own day.
+      if (r.def.binance || r.def.hlSpot) {
+        // Price each tranche on its own day: Binance first, Hyperliquid spot candles as a fallback.
         const parts = r.claimParts ?? (r.claim ? [r.claim] : [{ amount, ts: Date.parse(r.def.claimStart) / 1000 }]);
-        const priced = await Promise.all(parts.map(async (p) => ((await priceOnDay(r.def.binance!, p.ts)) ?? NaN) * p.amount));
+        const dayPrice = async (ts: number) =>
+          (r.def.binance ? await priceOnDay(r.def.binance, ts) : undefined) ?? (r.def.hlSpot ? await hlDayPrice(r.def.hlSpot, ts) : undefined);
+        const priced = await Promise.all(parts.map(async (p) => ((await dayPrice(p.ts)) ?? NaN) * p.amount));
         const total = priced.reduce((s, v) => s + v, 0);
         if (Number.isFinite(total)) r.claimUsd = total;
       }

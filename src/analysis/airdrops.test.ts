@@ -141,15 +141,23 @@ describe('optimismAmount', () => {
 });
 
 describe('airdrop data', () => {
-  it('has unique ids, valid addresses and ordered dates', () => {
+  it('has unique ids, valid addresses for each family and ordered dates', () => {
     const ids = new Set(AIRDROPS.map((a) => a.id));
     expect(ids.size).toBe(AIRDROPS.length);
+    const evm = /^0x[0-9a-fA-F]{40}$/;
     for (const a of AIRDROPS) {
-      expect(a.token).toMatch(/^0x[0-9a-fA-F]{40}$/);
-      for (const d of a.distributors ?? []) expect(d).toMatch(/^0x[0-9a-fA-F]{40}$/);
-      expect(Date.parse(a.snapshot)).toBeLessThan(Date.parse(a.claimStart));
-      if (a.claimEnd) expect(Date.parse(a.claimStart)).toBeLessThan(Date.parse(a.claimEnd));
-      if (a.rule.kind === 'contracts') for (const c of a.rule.contracts) expect(c).toMatch(/^0x[0-9a-fA-F]{40}$/);
+      const family = a.family ?? 'evm';
+      if (family === 'evm') {
+        expect(a.token, a.id).toMatch(evm);
+        for (const d of a.distributors ?? []) expect(d, a.id).toMatch(evm);
+        for (const x of a.extraClaims ?? []) expect(x.token, a.id).toMatch(evm);
+      }
+      if (family === 'solana') expect(a.token, a.id).toMatch(/^[1-9A-HJ-NP-Za-km-z]{32,44}$/);
+      if (family === 'starknet') expect(a.token, a.id).toMatch(/^0x[0-9a-f]{1,64}$/);
+      if (family === 'cosmos') expect(a.cosmos?.prefix, a.id).toBeTruthy();
+      expect(Date.parse(a.snapshot), a.id).toBeLessThan(Date.parse(a.claimStart));
+      if (a.claimEnd) expect(Date.parse(a.claimStart), a.id).toBeLessThan(Date.parse(a.claimEnd));
+      if (a.rule.kind === 'contracts') for (const c of a.rule.contracts) expect(c, a.id).toMatch(evm);
     }
   });
 });

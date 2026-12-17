@@ -5,7 +5,7 @@ import { convertBech32 } from './addresses.ts';
 import { fetchSolanaHistory, SOLANA_GENESIS_TS } from './solana.ts';
 import { fetchStarknetActivity, STARKNET_GENESIS_TS } from './starknet.ts';
 import { CELESTIA_GENESIS_TS, fetchCelestiaTxs, fetchCosmosCount } from './cosmos.ts';
-import { fetchHyperliquidFills, HYPERLIQUID_GENESIS_TS } from './hyperliquid.ts';
+import { fetchHyperliquidFills, fetchHyperliquidLedger, HYPERLIQUID_GENESIS_TS, ledgerAsTxs } from './hyperliquid.ts';
 import type { ChainHistory, WalletAddress, WalletData } from '../analysis/types.ts';
 
 export interface CrawlEvent {
@@ -54,7 +54,12 @@ export async function crawlChain(chain: Chain, address: string, opts: Opts): Pro
         return await crawlEvm(chain, address, opts);
       case 'hyperliquid': {
         emit('loading', 0, { source: 'api.hyperliquid.xyz' });
-        const { txs, capped } = await fetchHyperliquidFills(address, { signal: opts.signal, onPage: (n) => emit('loading', n) });
+        const [{ txs: fills, capped }, ledger] = await Promise.all([
+          fetchHyperliquidFills(address, { signal: opts.signal, onPage: (n) => emit('loading', n) }),
+          // The ledger goes back further than fills (only the latest 10,000 fills are kept).
+          fetchHyperliquidLedger(address, { signal: opts.signal }).catch(() => []),
+        ]);
+        const txs = [...fills, ...ledgerAsTxs(address, ledger)].sort((a, b) => a.ts - b.ts);
         emit('done', txs.length, { source: 'api.hyperliquid.xyz' });
         return { ...base, status: 'done', txs, received: 0, capped, genesisTs: HYPERLIQUID_GENESIS_TS, source: 'api.hyperliquid.xyz' };
       }

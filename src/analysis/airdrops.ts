@@ -1,5 +1,6 @@
 import type { ChainHistory, TokenTransfer, Tx, WalletData } from './types.ts';
 import type { ChainId } from '../lib/chains.ts';
+import { convertBech32, evmToBech32 } from '../lib/addresses.ts';
 import { AIRDROPS, type AirdropDef, type Rule } from '../data/airdrops.ts';
 
 export type AirdropStatus = 'claimed' | 'eligible' | 'close' | 'late' | 'absent' | 'unknown';
@@ -144,6 +145,23 @@ export function evaluateAirdrop(def: AirdropDef, data: WalletData, claims?: Toke
     : undefined;
   const claimParts = matches.length > 1 ? matches : undefined;
 
+  if (def.rule.kind === 'claim-only') {
+    if (claim)
+      return {
+        def,
+        status: 'claimed',
+        detail: !claim.amount
+          ? `Received ${def.ticker} at genesis; the amount isn't public onchain.`
+          : def.detector === 'hl-ledger'
+            ? `Received ${def.ticker} at genesis on ${new Date(claim.ts * 1000).toISOString().slice(0, 10)}.`
+            : `Claimed ${def.ticker}.`,
+        claim,
+        claimParts,
+      };
+    if (claims === undefined) return { def, status: 'unknown', detail: 'Could not check this one right now.' };
+    return { def, status: 'absent', detail: `No claim found. ${def.criteria}` };
+  }
+
   if (!h || h.status !== 'done') {
     if (claim) return { def, status: 'claimed', detail: 'Claim found.', claim, claimParts };
     return { def, status: 'unknown', detail: h?.status === 'skipped' ? 'Needs an Etherscan key to check.' : 'Could not read this chain.' };
@@ -157,7 +175,7 @@ export function evaluateAirdrop(def: AirdropDef, data: WalletData, claims?: Toke
     return {
       def,
       status: 'claimed',
-      detail: `Claimed ${def.ticker} on ${new Date(claim.ts * 1000).toISOString().slice(0, 10)}${claimParts ? ` in ${claimParts.length} parts` : ''}.`,
+      detail: `${def.detector === 'hl-ledger' ? 'Received' : 'Claimed'} ${def.ticker} on ${new Date(claim.ts * 1000).toISOString().slice(0, 10)}${claimParts ? ` in ${claimParts.length} parts` : ''}.`,
       claim,
       claimParts,
       points,
@@ -175,9 +193,6 @@ export function evaluateAirdrop(def: AirdropDef, data: WalletData, claims?: Toke
       points,
       estAmount,
     };
-  }
-  if (def.rule.kind === 'claim-only') {
-    return { def, status: 'absent', detail: `No claim found. ${def.criteria}` };
   }
   if (before.length > 0 && def.rule.kind === 'contracts') {
     const chainName = def.chainId === 1 ? 'Ethereum' : 'the chain';
@@ -211,14 +226,29 @@ const RANK: AirdropStatus[] = ['claimed', 'eligible', 'close', 'late', 'unknown'
 
 /** Addresses in the profile that a drop could have gone to. */
 export function addressesFor(def: AirdropDef, data: WalletData): string[] {
-  const family = def.family ?? 'evm';
-  const want = family === 'hyperliquid' ? 'evm' : family;
-  const list = (data.addresses ?? [{ family: 'evm' as const, address: data.address }]).filter((a) => a.family === want).map((a) => a.address);
-  if (family === 'cosmos') {
-    // Cosmos histories carry the chain-specific address.
-    return [...new Set(data.chains.filter((c) => String(c.chainId) === String(def.claimChainId) && c.address).map((c) => c.address!))];
+  const inputs = data.addresses ?? [{ family: 'evm' as const, address: data.address }];
+  const families = def.families ?? [def.family ?? 'evm'];
+  const out: string[] = [];
+  for (const family of families) {
+    if (family === 'cosmos') {
+      if (def.cosmos) {
+        const { prefix, coinTypes } = def.cosmos;
+        if (coinTypes.includes(118))
+          for (const a of inputs.filter((x) => x.family === 'cosmos')) {
+            const c = convertBech32(a.address, prefix);
+            if (c) out.push(c);
+          }
+        if (coinTypes.includes(60)) for (const a of inputs.filter((x) => x.family === 'evm')) out.push(evmToBech32(prefix, a.address));
+      } else {
+        // Cosmos histories carry the chain-specific address.
+        out.push(...data.chains.filter((c) => String(c.chainId) === String(def.claimChainId) && c.address).map((c) => c.address!));
+      }
+      continue;
+    }
+    const want = family === 'hyperliquid' ? 'evm' : family;
+    out.push(...inputs.filter((a) => a.family === want).map((a) => a.address));
   }
-  return list;
+  return [...new Set(out)];
 }
 
 /** The profile as seen by one address: only that address's histories. */

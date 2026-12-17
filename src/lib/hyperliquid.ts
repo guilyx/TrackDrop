@@ -69,6 +69,48 @@ interface LedgerUpdate {
   delta: { type: string; [k: string]: unknown };
 }
 
-export async function fetchHyperliquidLedger(address: string, signal?: AbortSignal): Promise<LedgerUpdate[]> {
-  return info<LedgerUpdate[]>({ type: 'userNonFundingLedgerUpdates', user: address, startTime: 0 }, signal);
+/** Ledger updates (deposits, withdrawals, transfers, token airdrops) in a time window, ms. Paginated by time. */
+export async function fetchHyperliquidLedger(address: string, opts: { from?: number; to?: number; signal?: AbortSignal } = {}): Promise<LedgerUpdate[]> {
+  const out: LedgerUpdate[] = [];
+  let start = opts.from ?? 0;
+  for (let page = 0; page < 40; page++) {
+    const rows = await info<LedgerUpdate[]>(
+      { type: 'userNonFundingLedgerUpdates', user: address, startTime: start, ...(opts.to ? { endTime: opts.to } : {}) },
+      opts.signal,
+    );
+    out.push(...rows);
+    if (rows.length < 500) break;
+    start = rows[rows.length - 1].time + 1;
+  }
+  return out;
+}
+
+/** Ledger entries as Tx records, so deposits and transfers count as activity alongside fills. */
+export function ledgerAsTxs(address: string, rows: LedgerUpdate[]): Tx[] {
+  return rows.map((u) => ({
+    hash: u.hash,
+    ts: Math.floor(u.time / 1000),
+    block: 0,
+    from: address,
+    to: '',
+    value: Number(u.delta.usdc ?? 0) || 0,
+    fee: Number(u.delta.fee ?? 0) || 0,
+    method: String(u.delta.type),
+    failed: false,
+  }));
+}
+
+/** Typical price ((high + low + close) / 3) of a Hyperliquid spot pair on the UTC day of `ts`. */
+export async function hlDayPrice(coin: string, ts: number): Promise<number | undefined> {
+  try {
+    const start = Math.floor(ts / 86400) * 86400 * 1000;
+    const rows = await info<{ t: number; h: string; l: string; c: string }[]>({
+      type: 'candleSnapshot',
+      req: { coin, interval: '1d', startTime: start, endTime: start + 86400 * 1000 - 1 },
+    });
+    const k = rows.find((r) => r.t === start);
+    return k ? (Number(k.h) + Number(k.l) + Number(k.c)) / 3 : undefined;
+  } catch {
+    return undefined;
+  }
 }

@@ -36,6 +36,10 @@ export async function fetchClaimsFor(def: AirdropDef, address: string, opts: { a
   const family = def.family ?? 'evm';
   const { from, to } = window(def);
 
+  if (def.detector === 'starknet-index') return strkIndexLookup(def, address);
+  if (def.detector === 'cosmos-genesis') return cosmosGenesis(def, address, opts.signal);
+  if (def.detector === 'neutron') return neutronClaim(def, address, opts.signal);
+
   if (family === 'evm') {
     const targets = [{ chainId: def.claimChainId, token: def.token }, ...(def.extraClaims ?? [])];
     const results = await Promise.all(
@@ -76,8 +80,8 @@ export async function fetchClaimsFor(def: AirdropDef, address: string, opts: { a
     return out;
   }
 
-  if (family === 'hyperliquid') {
-    const ledger = await fetchHyperliquidLedger(address, opts.signal);
+  if (family === 'hyperliquid' || def.detector === 'hl-ledger') {
+    const ledger = await fetchHyperliquidLedger(address, { from: from * 1000, to: to * 1000, signal: opts.signal });
     return ledger
       .filter((u) => u.delta.type === def.ledgerType && (!u.delta.token || u.delta.token === def.ticker))
       .map((u) => ({
@@ -92,4 +96,110 @@ export async function fetchClaimsFor(def: AirdropDef, address: string, opts: { a
   }
 
   return undefined;
+}
+
+/* ---------- bundled STRK provisions index ---------- */
+
+/*
+ * public/data/strk holds every STRK provisions claim, read once from Starknet's ClaimServed events.
+ * Records are 7 bytes: a 5-byte key and a 2-byte index into amounts.json. Files are sharded by the
+ * address's last byte; the key is the 5 bytes before it. r/ = Starknet recipients, e/ = Ethereum identities.
+ */
+
+const STRK_BASE = `${import.meta.env.BASE_URL}data/strk`;
+const binCache = new Map<string, Promise<Uint8Array | null>>();
+let amountsPromise: Promise<number[] | null> | undefined;
+
+function loadBin(path: string): Promise<Uint8Array | null> {
+  let p = binCache.get(path);
+  if (!p) {
+    p = fetch(`${STRK_BASE}/${path}`)
+      .then(async (r) => (r.ok ? new Uint8Array(await r.arrayBuffer()) : null))
+      .catch(() => null);
+    binCache.set(path, p);
+  }
+  return p;
+}
+
+const loadAmounts = () =>
+  (amountsPromise ??= fetch(`${STRK_BASE}/amounts.json`)
+    .then((r) => (r.ok ? (r.json() as Promise<number[]>) : null))
+    .catch(() => null));
+
+/** Binary search a shard of 7-byte records for a 5-byte key; returns the amount index or -1. */
+export function searchShard(data: Uint8Array, key: Uint8Array): number {
+  let lo = 0;
+  let hi = data.length / 7 - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const o = mid * 7;
+    let cmp = 0;
+    for (let i = 0; i < 5 && !cmp; i++) cmp = data[o + i] - key[i];
+    if (cmp === 0) return (data[o + 5] << 8) | data[o + 6];
+    if (cmp < 0) lo = mid + 1;
+    else hi = mid - 1;
+  }
+  return -1;
+}
+
+const hexBytes = (hex: string, size: number) => {
+  const h = hex.padStart(size * 2, '0');
+  return Uint8Array.from({ length: size }, (_, i) => parseInt(h.slice(i * 2, i * 2 + 2), 16));
+};
+
+async function strkIndexLookup(def: AirdropDef, address: string): Promise<TokenTransfer[] | undefined> {
+  const ts = Date.parse(def.claimStart) / 1000;
+  const isEth = /^0x[0-9a-f]{40}$/i.test(address);
+  const bytes = isEth ? hexBytes(address.slice(2).toLowerCase(), 20) : hexBytes(BigInt(address).toString(16), 32);
+  const shardByte = bytes[bytes.length - 1].toString(16).padStart(2, '0');
+  const [data, amounts] = await Promise.all([loadBin(`${isEth ? 'e' : 'r'}/${shardByte}.bin`), loadAmounts()]);
+  if (!data || !amounts) return undefined;
+  const i = searchShard(data, bytes.slice(-6, -1));
+  if (i < 0) return [];
+  return [{ hash: '', ts, from: 'provisions', to: address.toLowerCase(), token: def.token, symbol: def.ticker, amount: amounts[i] }];
+}
+
+/* ---------- Cosmos ---------- */
+
+async function cosmosAccountNumber(rest: string, address: string, signal?: AbortSignal): Promise<number | null> {
+  const res = await fetch(`https://rest.cosmos.directory/${rest}/cosmos/auth/v1beta1/accounts/${address}`, { signal });
+  if (res.status === 404 || res.status === 400) return null;
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const body = (await res.json()) as { account?: { account_number?: string; base_account?: { account_number?: string } } };
+  const n = body.account?.base_account?.account_number ?? body.account?.account_number;
+  return n === undefined ? null : Number(n);
+}
+
+async function cosmosGenesis(def: AirdropDef, address: string, signal?: AbortSignal): Promise<TokenTransfer[] | undefined> {
+  const c = def.cosmos;
+  if (!c?.genesisBoundary) return undefined;
+  try {
+    const n = await cosmosAccountNumber(c.rest, address, signal);
+    if (n === null || n >= c.genesisBoundary) return [];
+    return [{ hash: '', ts: Date.parse(def.claimStart) / 1000, from: 'genesis', to: address, token: def.token, symbol: def.ticker, amount: 0 }];
+  } catch {
+    return undefined;
+  }
+}
+
+const b64 = (o: unknown) => btoa(JSON.stringify(o));
+
+async function neutronClaim(def: AirdropDef, address: string, signal?: AbortSignal): Promise<TokenTransfer[] | undefined> {
+  const c = def.cosmos;
+  if (!c?.airdropContract) return undefined;
+  const base = `https://rest.cosmos.directory/${c.rest}/cosmwasm/wasm/v1/contract`;
+  try {
+    const res = await fetch(`${base}/${c.airdropContract}/smart/${b64({ is_claimed: { address } })}`, { signal });
+    if (!res.ok) return undefined;
+    const claimed = ((await res.json()) as { data?: { is_claimed?: boolean } }).data?.is_claimed;
+    if (!claimed) return [];
+    let amount = 0;
+    if (c.creditsContract) {
+      const a = await fetch(`${base}/${c.creditsContract}/smart/${b64({ allocation: { address } })}`, { signal });
+      if (a.ok) amount = Number(((await a.json()) as { data?: { allocated_amount?: string } }).data?.allocated_amount ?? 0) / 1e6;
+    }
+    return [{ hash: '', ts: Date.parse(def.claimStart) / 1000, from: 'airdrop', to: address, token: def.token, symbol: def.ticker, amount }];
+  } catch {
+    return undefined;
+  }
 }

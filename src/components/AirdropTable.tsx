@@ -48,7 +48,9 @@ export default function AirdropTable({ results, showAbsent = false }: { results:
             {r.status === 'eligible' && r.estAmount ? ` Estimated allocation: ${int(r.estAmount)} ${r.def.ticker}.` : ''}
           </p>
           <div className="text-left sm:text-right">
-            {r.claim && <p className="font-mono text-[14px]">{tokenAmount(r.claim.amount)} {r.def.ticker}</p>}
+            {r.claim && (
+              <p className="font-mono text-[14px]">{r.claim.amount ? `${tokenAmount(r.claim.amount)} ${r.def.ticker}` : <span className="text-mist">amount not public</span>}</p>
+            )}
             {r.claimUsd !== undefined && (
               <p className="font-mono text-[12px] text-mist">
                 {usd(r.claimUsd, { compact: true })} at claim

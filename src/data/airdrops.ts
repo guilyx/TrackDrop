@@ -63,6 +63,25 @@ export interface AirdropDef {
   claimBlocks?: [number, number];
   /** Hyperliquid: ledger update type that records the distribution. */
   ledgerType?: string;
+  /**
+   * How to look for the claim, when it isn't a plain token transfer for the family:
+   * - starknet-index: lookup in the bundled STRK provisions index (by Starknet recipient or Ethereum identity)
+   * - hl-ledger: Hyperliquid ledger entry (spotGenesis)
+   * - cosmos-genesis: account existed at genesis (account_number below the first module account)
+   * - neutron: Neutron's airdrop contract, queried directly
+   */
+  detector?: 'starknet-index' | 'hl-ledger' | 'cosmos-genesis' | 'neutron';
+  /** Address families to check, when more than one could have received the drop. */
+  families?: Family[];
+  cosmos?: {
+    rest: string;
+    prefix: string;
+    /** 118 = Cosmos key (re-encode a cosmos1 address); 60 = ethsecp256k1 (derive from an EVM address). */
+    coinTypes: (118 | 60)[];
+    genesisBoundary?: number;
+    airdropContract?: string;
+    creditsContract?: string;
+  };
   /** Contracts the claim transaction went to, or that sent the tokens. */
   distributors?: string[];
   /** The claim mints the token straight to the recipient (transfer from 0x0). */
@@ -79,6 +98,8 @@ export interface AirdropDef {
   coingecko: string;
   /** Binance pair used to price the claim on the day. */
   binance?: string;
+  /** Hyperliquid spot pair (e.g. "@107"), used when Binance didn't list the token yet. */
+  hlSpot?: string;
   source: string;
 }
 
@@ -353,5 +374,210 @@ export const AIRDROPS: AirdropDef[] = [
     coingecko: 'linea',
     binance: 'LINEAUSDT',
     source: 'https://www.theblock.co/post/370206/consensys-ethereum-l2-linea-launches-tge-with-9-4-billion-token-airdrop-after-brief-outage',
+  },
+
+  /* ---------- Starknet ---------- */
+  {
+    id: 'strk',
+    ticker: 'STRK',
+    project: 'Starknet',
+    family: 'starknet',
+    families: ['starknet', 'evm'],
+    chainId: 'starknet',
+    claimChainId: 'starknet',
+    token: '0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d',
+    detector: 'starknet-index',
+    distributors: ['provisions'],
+    snapshot: '2023-11-15T00:00:00Z',
+    claimStart: '2024-02-20T12:00:00Z',
+    claimEnd: '2024-06-20T12:30:00Z',
+    rule: { kind: 'claim-only' },
+    strength: 'strong',
+    allocation: { kind: 'variable' },
+    criteria:
+      'Starknet and StarkEx users, Ethereum solo stakers, EIP authors and GitHub developers (snapshot Nov 2023). Every claim landed on a Starknet address, so an Ethereum identity’s claim is found too.',
+    coingecko: 'starknet',
+    binance: 'STRKUSDT',
+    source: 'https://www.starknet.io/blog/provisions/',
+  },
+
+  /* ---------- Hyperliquid ---------- */
+  {
+    id: 'hype',
+    ticker: 'HYPE',
+    project: 'Hyperliquid',
+    family: 'hyperliquid',
+    chainId: 'hyperliquid',
+    claimChainId: 'hyperliquid',
+    token: 'HYPE',
+    detector: 'hl-ledger',
+    ledgerType: 'spotGenesis',
+    distributors: ['genesis'],
+    snapshot: '2024-11-29T00:00:00Z',
+    claimStart: '2024-11-29T07:00:00Z',
+    claimEnd: '2024-11-30T00:00:00Z',
+    rule: { kind: 'activity', minTxs: 1 },
+    strength: 'weak',
+    allocation: { kind: 'variable' },
+    criteria: 'Points earned trading on Hyperliquid from Nov 2023 to Nov 2024. Sent straight to accounts at genesis, no claim.',
+    coingecko: 'hyperliquid',
+    binance: 'HYPEUSDT',
+    hlSpot: '@107',
+    source: 'https://hyperfoundation.org/',
+  },
+  {
+    id: 'purr',
+    ticker: 'PURR',
+    project: 'Hyperliquid (PURR)',
+    family: 'hyperliquid',
+    chainId: 'hyperliquid',
+    claimChainId: 'hyperliquid',
+    token: 'PURR',
+    detector: 'hl-ledger',
+    ledgerType: 'spotGenesis',
+    distributors: ['genesis'],
+    snapshot: '2024-04-15T00:00:00Z',
+    claimStart: '2024-04-16T00:00:00Z',
+    claimEnd: '2024-04-17T00:00:00Z',
+    rule: { kind: 'claim-only' },
+    strength: 'weak',
+    allocation: { kind: 'variable' },
+    criteria: 'Hyperliquid points holders at the PURR launch in April 2024. Sent straight to accounts.',
+    coingecko: 'purr-2',
+    hlSpot: 'PURR/USDC',
+    source: 'https://hyperliquid.gitbook.io/hyperliquid-docs',
+  },
+
+  /* ---------- Cosmos (genesis balances: the account existed at genesis) ---------- */
+  {
+    id: 'osmo',
+    ticker: 'OSMO',
+    project: 'Osmosis',
+    family: 'cosmos',
+    chainId: 'osmosis',
+    claimChainId: 'osmosis',
+    token: 'uosmo',
+    detector: 'cosmos-genesis',
+    cosmos: { rest: 'osmosis', prefix: 'osmo', coinTypes: [118], genesisBoundary: 87476 },
+    distributors: ['genesis'],
+    snapshot: '2021-02-18T00:00:00Z',
+    claimStart: '2021-06-19T00:00:00Z',
+    rule: { kind: 'claim-only' },
+    strength: 'strong',
+    allocation: { kind: 'variable' },
+    criteria: 'ATOM holders at the Cosmos Hub 3 snapshot (18 Feb 2021), weighted by the square root of the balance, with a bonus for staking.',
+    coingecko: 'osmosis',
+    binance: 'OSMOUSDT',
+    source: 'https://osmosis.gitbook.io/o/osmo/airdrop-claim',
+  },
+  {
+    id: 'juno',
+    ticker: 'JUNO',
+    project: 'Juno',
+    family: 'cosmos',
+    chainId: 'juno',
+    claimChainId: 'juno',
+    token: 'ujuno',
+    detector: 'cosmos-genesis',
+    cosmos: { rest: 'juno', prefix: 'juno', coinTypes: [118], genesisBoundary: 46160 },
+    distributors: ['genesis'],
+    snapshot: '2021-02-18T00:00:00Z',
+    claimStart: '2021-10-01T00:00:00Z',
+    rule: { kind: 'claim-only' },
+    strength: 'strong',
+    allocation: { kind: 'variable' },
+    criteria: 'ATOM stakers at the Cosmos Hub 3 snapshot, one JUNO per ATOM, capped.',
+    coingecko: 'juno-network',
+    source: 'https://airdrops.io/juno/',
+  },
+  {
+    id: 'ntrn',
+    ticker: 'NTRN',
+    project: 'Neutron',
+    family: 'cosmos',
+    chainId: 'neutron',
+    claimChainId: 'neutron',
+    token: 'untrn',
+    detector: 'neutron',
+    cosmos: {
+      rest: 'neutron',
+      prefix: 'neutron',
+      coinTypes: [118],
+      airdropContract: 'neutron198sxsrjvt2v2lln2ajn82ks76k97mj72mtgl7309jehd0vy8rezs7e6c56',
+      creditsContract: 'neutron1h6828as2z5av0xqtlh4w9m75wxewapk8z9l2flvzc29zeyzhx6fqgp648z',
+    },
+    distributors: ['airdrop'],
+    snapshot: '2022-11-19T00:00:00Z',
+    claimStart: '2023-06-05T10:00:00Z',
+    rule: { kind: 'claim-only' },
+    strength: 'strong',
+    allocation: { kind: 'variable' },
+    criteria: 'ATOM stakers with more than 1 ATOM at block 12,900,000 (Nov 2022), plus voters on Prop 72.',
+    coingecko: 'neutron-3',
+    binance: 'NTRNUSDT',
+    source: 'https://airdropalert.com/airdrops/neutron/',
+  },
+  {
+    id: 'tia',
+    ticker: 'TIA',
+    project: 'Celestia',
+    family: 'cosmos',
+    chainId: 'celestia',
+    claimChainId: 'celestia',
+    token: 'utia',
+    detector: 'cosmos-genesis',
+    cosmos: { rest: 'celestia', prefix: 'celestia', coinTypes: [118], genesisBoundary: 192581 },
+    distributors: ['genesis'],
+    snapshot: '2023-01-01T00:00:00Z',
+    claimStart: '2023-10-31T14:00:00Z',
+    rule: { kind: 'claim-only' },
+    strength: 'strong',
+    allocation: { kind: 'variable' },
+    criteria: 'Cosmos Hub and Osmosis stakers, early Ethereum rollup users, GitHub developers and IBC relayers. Claimed in Sep–Oct 2023, paid at genesis.',
+    coingecko: 'celestia',
+    binance: 'TIAUSDT',
+    source: 'https://blog.celestia.org/genesis-drop/',
+  },
+  {
+    id: 'dym',
+    ticker: 'DYM',
+    project: 'Dymension',
+    family: 'cosmos',
+    chainId: 'dymension',
+    claimChainId: 'dymension',
+    token: 'adym',
+    detector: 'cosmos-genesis',
+    cosmos: { rest: 'dymension', prefix: 'dym', coinTypes: [118, 60], genesisBoundary: 339637 },
+    distributors: ['genesis'],
+    snapshot: '2023-12-19T00:00:00Z',
+    claimStart: '2024-02-06T00:00:00Z',
+    rule: { kind: 'claim-only' },
+    strength: 'strong',
+    allocation: { kind: 'variable' },
+    criteria: 'TIA and Cosmos stakers, Ethereum L2 users, SOL holders and some NFT holders (snapshot 19 Dec 2023). Checked for your Cosmos key and your EVM address.',
+    coingecko: 'dymension',
+    binance: 'DYMUSDT',
+    source: 'https://coinmarketcap.com/academy/article/dymension-announces-genesis-rolldrop-ethereum-solana-cosmos-users-can-claim-dym-tokens',
+  },
+  {
+    id: 'saga',
+    ticker: 'SAGA',
+    project: 'Saga',
+    family: 'cosmos',
+    chainId: 'saga',
+    claimChainId: 'saga',
+    token: 'usaga',
+    detector: 'cosmos-genesis',
+    cosmos: { rest: 'saga', prefix: 'saga', coinTypes: [118], genesisBoundary: 50528 },
+    distributors: ['genesis'],
+    snapshot: '2024-03-27T00:00:00Z',
+    claimStart: '2024-04-09T00:00:00Z',
+    rule: { kind: 'claim-only' },
+    strength: 'weak',
+    allocation: { kind: 'variable' },
+    criteria: 'ATOM and TIA stakers, Polygon and Avalanche stakers, and other early users (claims closed 27 Mar 2024).',
+    coingecko: 'saga-2',
+    binance: 'SAGAUSDT',
+    source: 'https://decrypt.co/211794/who-is-eligible-for-the-saga-airdrop',
   },
 ];

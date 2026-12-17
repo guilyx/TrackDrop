@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { base58Decode, base58Encode, bech32Decode, classify, convertBech32, splitInput } from './addresses.ts';
+import { base58Decode, base58Encode, bech32Decode, classify, convertBech32, evmToBech32, splitInput } from './addresses.ts';
 
 describe('addresses', () => {
   it('round-trips base58', () => {
@@ -26,6 +26,13 @@ describe('addresses', () => {
     expect(classify('celestia12j5lmpyjzyhjamw5jad692unvtlax3z5kxzqm5')).toMatchObject({ family: 'cosmos' });
     expect(classify('vitalik.eth')).toEqual({ name: 'vitalik.eth' });
     expect(classify('not an address')).toBeNull();
+  });
+
+  it('encodes an EVM address for ethsecp256k1 Cosmos chains', () => {
+    const dym = evmToBech32('dym', '0x0000000000000000000000000000000000000001');
+    expect(dym.startsWith('dym1')).toBe(true);
+    expect(bech32Decode(dym)?.prefix).toBe('dym');
+    expect(convertBech32(dym, 'init')!.startsWith('init1')).toBe(true);
   });
 
   it('splits multi-wallet input', () => {

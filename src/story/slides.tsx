@@ -483,7 +483,7 @@ function Caught({ results }: { results: AirdropResult[] }) {
           <div key={r.def.id} className="grid animate-rise grid-cols-[1fr_auto_auto] items-baseline gap-x-5 border-t border-bone/10 py-3" style={{ animationDelay: `${150 + i * 70}ms` }}>
             <span>
               <span className="text-[16px]">{r.def.ticker}</span>
-              <span className="ml-2 font-mono text-[12px] text-fog">{r.claim ? tokenAmount(r.claim.amount) : ''}</span>
+              <span className="ml-2 font-mono text-[12px] text-fog">{r.claim?.amount ? tokenAmount(r.claim.amount) : ''}</span>
             </span>
             <span className="text-right font-mono text-[14px]">{r.claimUsd !== undefined ? usd(r.claimUsd, { compact: true }) : '—'}</span>
             <span className="text-right font-mono text-[14px] text-mist">{r.todayUsd !== undefined ? usd(r.todayUsd, { compact: true }) : '—'}</span>
