@@ -1,5 +1,6 @@
 import React, { FC, useState } from 'react';
-import { FaTwitter, FaGithub } from 'react-icons/fa';
+import { FaGithub } from 'react-icons/fa';
+import { FaXTwitter } from 'react-icons/fa6';
 
 interface HeaderProps {
   hasSearchBar?: boolean;
@@ -28,12 +29,12 @@ const Header: FC<HeaderProps> = ({ hasSearchBar }) => {
         <a className="flex items-center bg" href="/">
           <img src="trackdrop.svg" className="h-8 mr-3" alt="TrackDrop Logo" />
           <span className="self-center text-2xl font-semibold whitespace-nowrap dark:text-white">TrackDrop</span>
-          <a href="https://twitter.com/rangonomics" target="_blank" rel="noopener noreferrer" className="flex items-center ml-10 mr-3">
-            {/* Twitter icon with margin */}
-            <FaTwitter size={24} color="#5c86f0"/>
+          <a href="https://x.com/rangonomics" target="_blank" rel="noopener noreferrer" aria-label="TrackDrop on X" className="flex items-center ml-10 mr-3">
+            {/* X icon with margin */}
+            <FaXTwitter size={24} color="#5c86f0"/>
           </a>
           <a href="https://github.com/guilyx/TrackDrop" target="_blank" rel="noopener noreferrer" className="flex items-center ml-3 mr-3">
-            {/* Twitter icon with margin */}
+            {/* GitHub icon with margin */}
             <FaGithub size={24} color="#5c86f0"/>
           </a>
         </a>
