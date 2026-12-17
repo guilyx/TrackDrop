@@ -20,16 +20,16 @@ const tx = (iso: string, extra: Partial<Tx> = {}): Tx => ({
   ...extra,
 });
 
-function wallet(chains: Record<number, Tx[]>, heads: Record<number, number> = {}): WalletData {
+function wallet(chains: Record<number, Tx[]>, genesis: Record<number, number> = {}, fetchedAt = 0): WalletData {
   return {
     address: ME,
-    fetchedAt: 0,
+    fetchedAt,
     chains: Object.entries(chains).map(([id, txs]) => ({
       chainId: Number(id),
       status: 'done',
       txs,
       received: 0,
-      headBlock: heads[Number(id)],
+      genesisTs: genesis[Number(id)],
     })),
   };
 }
@@ -78,9 +78,12 @@ describe('buildJourney', () => {
     expect(j.activeMonths).toBe(2);
   });
 
-  it('measures how early the wallet arrived by block height', () => {
-    const j = buildJourney(wallet({ 324: [tx('2023-04-01T00:00:00Z', { block: 50 })] }, { 324: 10_000 }), flatPrices)!;
-    expect(j.chains[0].earlyPct).toBeCloseTo(0.5);
+  it('measures how old the chain was when the wallet arrived', () => {
+    const genesis = Date.parse('2023-03-01T00:00:00Z') / 1000;
+    const now = Date.parse('2024-03-01T00:00:00Z');
+    const j = buildJourney(wallet({ 324: [tx('2023-03-31T00:00:00Z')] }, { 324: genesis }, now), flatPrices)!;
+    expect(j.chains[0].chainAgeDays).toBe(30);
+    expect(j.chains[0].earlyPct).toBeCloseTo((30 / 366) * 100, 1);
   });
 
   it('labels a one-chain wallet as a resident', () => {

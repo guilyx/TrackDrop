@@ -53,7 +53,7 @@ function Headline({ children, size = 'lg' }: { children: ReactNode; size?: 'lg' 
   return (
     <h2
       className={`mt-4 animate-rise font-display leading-[1.0] tracking-[-0.005em] ${
-        size === 'lg' ? 'text-[46px] sm:text-[54px]' : 'text-[38px] sm:text-[44px]'
+        size === 'lg' ? 'text-[46px] sm:text-[54px] [@media(max-height:700px)]:text-[38px]' : 'text-[38px] sm:text-[44px] [@media(max-height:700px)]:text-[32px]'
       }`}
     >
       {children}
@@ -63,7 +63,7 @@ function Headline({ children, size = 'lg' }: { children: ReactNode; size?: 'lg' 
 
 function Body({ children, delay = 120 }: { children: ReactNode; delay?: number }) {
   return (
-    <p className="mt-5 animate-rise text-[17px] leading-relaxed text-mist" style={{ animationDelay: `${delay}ms` }}>
+    <p className="mt-5 animate-rise text-[17px] leading-relaxed text-mist [@media(max-height:700px)]:mt-3 [@media(max-height:700px)]:text-[15px]" style={{ animationDelay: `${delay}ms` }}>
       {children}
     </p>
   );
@@ -76,7 +76,7 @@ function Big({ value, run = true, format = int, className = '' }: { value: numbe
 
 function Row({ label, value, delay = 0 }: { label: ReactNode; value: ReactNode; delay?: number }) {
   return (
-    <div className="flex animate-rise items-baseline justify-between gap-4 border-t border-bone/10 py-3.5" style={{ animationDelay: `${delay}ms` }}>
+    <div className="flex animate-rise items-baseline justify-between gap-4 border-t border-bone/10 py-3.5 [@media(max-height:700px)]:py-2.5" style={{ animationDelay: `${delay}ms` }}>
       <span className="text-[15px] text-mist">{label}</span>
       <span className="text-right text-[16px] text-bone">{value}</span>
     </div>
@@ -215,10 +215,10 @@ function TopChains({ j }: { j: Journey }) {
 function Early({ j }: { j: Journey }) {
   const early = j.chains
     .filter((c) => c.chainId !== 1 && c.earlyPct !== undefined && c.earlyPct < 25)
-    .sort((a, b) => a.earlyPct! - b.earlyPct!)
+    .sort((a, b) => a.chainAgeDays! - b.chainAgeDays!)
     .slice(0, 4);
   const best = early[0];
-  const pct = (p: number) => (p < 1 ? '<1%' : `${Math.round(p)}%`);
+  const days = best.chainAgeDays!;
   return (
     <>
       <Eyebrow>How early</Eyebrow>
@@ -226,16 +226,18 @@ function Early({ j }: { j: Journey }) {
         You were on {chainName(best.chainId)} <em className="text-verdigris">early</em>.
       </Headline>
       <Body>
-        Your first transaction there came when the chain had produced {pct(best.earlyPct!)} of the blocks it has today.
+        {days === 0
+          ? 'Your first transaction there landed the same day as its first block.'
+          : `Your first transaction there came ${plural(days, 'day')} after its first block.`}
       </Body>
       <Spacer />
       <div>
-        <p className="eyebrow mb-3">Share of each chain's history before you arrived</p>
+        <p className="eyebrow mb-3">Where you arrived in each chain's life so far</p>
         {early.map((c, i) => (
           <div key={c.chainId} className="animate-rise border-t border-bone/10 py-3" style={{ animationDelay: `${150 + i * 80}ms` }}>
             <div className="flex items-baseline justify-between">
               <span className="text-[15px]">{chainName(c.chainId)}</span>
-              <span className="font-mono text-[14px] text-mist">{pct(c.earlyPct!)}</span>
+              <span className="font-mono text-[14px] text-mist">day {int(c.chainAgeDays!)}</span>
             </div>
             <div className="relative mt-2 h-[6px] rounded-full bg-bone/10">
               <div className="absolute inset-y-0 left-0 rounded-full bg-verdigris" style={{ width: `${Math.max(1.5, c.earlyPct!)}%` }} />
@@ -489,7 +491,15 @@ function Missed({ results }: { results: AirdropResult[] }) {
     .sort((a, b) => order[a.status] - order[b.status] || (a.daysLate ?? 0) - (b.daysLate ?? 0))
     .slice(0, 6);
   const tag = (r: AirdropResult) =>
-    r.status === 'eligible' ? 'Qualified, no claim found' : r.status === 'late' ? `${int(r.daysLate ?? 0)} days late` : 'Under the bar';
+    r.status === 'eligible'
+      ? r.def.strength === 'strong'
+        ? 'Qualified, no claim'
+        : 'Maybe qualified'
+      : r.status === 'late'
+        ? `${int(r.daysLate ?? 0)} days late`
+        : r.notUsed
+          ? 'Never used it'
+          : 'Under the bar';
   const lateOnes = missed.filter((r) => r.status === 'late');
   return (
     <>
@@ -529,7 +539,7 @@ function Outro({ j, s, onClose }: { j: Journey; s: Session; onClose: () => void 
   return (
     <>
       <Eyebrow>That was {y0 === y1 ? y0 : `${y0} to ${y1}`}</Eyebrow>
-      <div className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-bone/10 bg-bone/10">
+      <div className="mt-5 grid shrink-0 grid-cols-2 gap-px overflow-hidden rounded-2xl border border-bone/10 bg-bone/10">
         {[
           ['Transactions', int(j.totalTxs)],
           ['Chains', int(j.chains.length)],
@@ -542,9 +552,10 @@ function Outro({ j, s, onClose }: { j: Journey; s: Session; onClose: () => void 
           </div>
         ))}
       </div>
-      <div className="flex flex-1 items-center justify-center py-4">
-        <Rings years={j.years} size={170} animate={false} />
+      <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden py-3 [@media(max-height:700px)]:hidden">
+        <Rings years={j.years} size={160} animate={false} />
       </div>
+      <div className="flex-1 [@media(min-height:701px)]:hidden" />
       <p className="animate-rise font-display text-[34px] leading-tight text-copper-bright">{j.archetype.title}</p>
       <p className="mt-1 mb-6 animate-rise font-mono text-[12px] text-mist">
         most of it on {chainName(j.chains[0].chainId)} · {j.uniqueContracts} contracts · {j.activeDays} active days

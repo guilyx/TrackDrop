@@ -14,8 +14,10 @@ export interface ChainStats {
   gasNative: number;
   gasUsd: number;
   contracts: number;
-  /** How far into the chain's life (by block height) the wallet first showed up, 0–100. */
+  /** How far into the chain's life so far the wallet first showed up, 0–100. */
   earlyPct?: number;
+  /** Days between the chain's first block and the wallet's first transaction on it. */
+  chainAgeDays?: number;
   capped?: boolean;
 }
 
@@ -110,6 +112,14 @@ function topN<K>(m: Map<K, number>, n: number): [K, number][] {
   return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, n);
 }
 
+function earliness(firstTs: number, genesisTs: number | undefined, now: number): Pick<ChainStats, 'earlyPct' | 'chainAgeDays'> {
+  if (!genesisTs || now <= genesisTs) return {};
+  return {
+    earlyPct: Math.max(0, Math.min(100, ((firstTs - genesisTs) / (now - genesisTs)) * 100)),
+    chainAgeDays: Math.max(0, Math.floor((firstTs - genesisTs) / DAY)),
+  };
+}
+
 export function activeHistories(data: WalletData): ChainHistory[] {
   return data.chains.filter((c) => c.status === 'done' && c.txs.length > 0);
 }
@@ -147,7 +157,7 @@ export function buildJourney(data: WalletData, prices: GasPriceBook): Journey | 
       gasNative,
       gasUsd,
       contracts: new Set(h.txs.map((t) => t.to).filter(Boolean)).size,
-      earlyPct: h.headBlock && h.headBlock > 0 ? Math.max(0, Math.min(100, (first.block / h.headBlock) * 100)) : undefined,
+      ...earliness(first.ts, h.genesisTs, data.fetchedAt / 1000),
       capped: h.capped,
     });
   }

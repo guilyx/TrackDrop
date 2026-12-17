@@ -10,7 +10,7 @@ export default function ChainTable({ j }: { j: Journey }) {
       <table className="w-full min-w-[720px]">
         <thead>
           <tr className="border-b border-ink-700">
-            {['Chain', 'Transactions', 'First', 'Last', 'Months', 'Gas', 'Arrived at'].map((h, i) => (
+            {['Chain', 'Transactions', 'First', 'Last', 'Months', 'Gas', 'Arrived'].map((h, i) => (
               <th key={h} className={`py-3 pr-4 font-mono text-[11px] font-normal uppercase tracking-wider text-fog ${i > 1 ? 'text-right' : 'text-left'}`}>
                 {h}
               </th>
@@ -41,8 +41,8 @@ export default function ChainTable({ j }: { j: Journey }) {
                 <td className="tabular py-3 pr-4 text-right font-mono text-[13px] text-mist">{dateS(c.last.ts)}</td>
                 <td className="tabular py-3 pr-4 text-right font-mono text-[13px]">{int(c.activeMonths)}</td>
                 <td className="tabular py-3 pr-4 text-right font-mono text-[13px]">{usd(c.gasUsd, { cents: true })}</td>
-                <td className="tabular py-3 text-right font-mono text-[13px] text-mist" title="Share of the chain's current block height when you first transacted">
-                  {c.earlyPct === undefined ? '—' : c.earlyPct < 1 ? '<1%' : `${Math.round(c.earlyPct)}%`}
+                <td className="tabular py-3 text-right font-mono text-[13px] text-mist" title="Days between the chain's first block and your first transaction on it">
+                  {c.chainAgeDays === undefined ? '—' : `day ${int(c.chainAgeDays)}`}
                 </td>
               </tr>
             );

@@ -227,3 +227,15 @@ export async function fetchContractName(source: Source, address: string, signal?
 export function usableSources(chain: Chain, hasKey: boolean): Source[] {
   return chain.sources.filter((s) => s.kind !== 'etherscan' || hasKey);
 }
+
+/** Timestamp of block 1, used to say how old a chain was when the wallet showed up. */
+export async function fetchGenesisTs(chain: Chain, source: Source, opts: { apiKey?: string; signal?: AbortSignal } = {}): Promise<number | undefined> {
+  try {
+    const url = endpoint(chain, source, { module: 'block', action: 'getblockreward', blockno: '1' }, opts.apiKey);
+    const res = await getJson<{ result?: { timeStamp?: string | number } }>(url, { retries: 1, signal: opts.signal });
+    const ts = Number(res.result?.timeStamp);
+    return Number.isFinite(ts) && ts > 1_400_000_000 ? ts : undefined;
+  } catch {
+    return undefined;
+  }
+}

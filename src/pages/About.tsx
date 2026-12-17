@@ -42,10 +42,10 @@ export default function About() {
             and many filtered sybils after the fact, so treat “qualified” as “plausibly qualified”.
           </p>
         </Q>
-        <Q q="“How early” is measured by blocks">
+        <Q q="How “early” is measured">
           <p>
-            Your first block on a chain divided by the chain's latest block. It says how much of the chain's history existed before you showed up, without
-            relying on launch dates.
+            Days between a chain's first block and your first transaction on it, read from the explorer. Some chains ran privately for a few weeks
+            before opening to the public, so day 30 can still mean day one for everyone else.
           </p>
         </Q>
         <Q q="The farmable list">

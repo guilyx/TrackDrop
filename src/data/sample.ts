@@ -85,7 +85,7 @@ export function sampleWallet(): WalletData {
     for (let i = 0; i < burst; i++) txs[i].ts = start + 18 * 3600 + i * 600;
     txs.sort((a, b) => a.ts - b.ts);
     for (const t of txs) t.block = Math.round(((t.ts - dayTs(p.genesis)) / 86400) * p.blocksPerDay);
-    return { chainId: p.chainId, status: 'done' as const, txs, received: Math.floor(p.count / 6), headBlock: p.head, source: 'sample' };
+    return { chainId: p.chainId, status: 'done' as const, txs, received: Math.floor(p.count / 6), headBlock: p.head, genesisTs: dayTs(p.genesis), source: 'sample' };
   });
 
   // Claim transactions for the drops this wallet "caught".
@@ -119,7 +119,7 @@ const CLAIMS: [string, number, string][] = [
   ['scr', 534352, '2024-10-22'],
 ];
 
-const AMOUNTS: Record<string, number> = { op: 776.5, arb: 3250, zk: 1874, scr: 212.4 };
+const AMOUNTS: Record<string, number> = { op: 776.86, arb: 3250, zk: 1874, scr: 212.4 };
 
 export function sampleClaims(): Record<string, TokenTransfer[]> {
   const out: Record<string, TokenTransfer[]> = {};

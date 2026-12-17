@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import type { Session } from '../lib/session.ts';
 import { buildSlides, type SlideDef } from './slides.tsx';
 import { Mark } from '../components/Logo.tsx';
@@ -65,7 +66,7 @@ export default function Story({ session, onClose }: { session: Session; onClose:
 
   const isInteractive = (el: EventTarget | null) => el instanceof Element && Boolean(el.closest('a,button,[data-interactive]'));
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink-950" role="dialog" aria-modal="true" aria-label="Your replay">
       {/* Ambient backdrop on wide screens: the slide's own glow, blurred. */}
       <div className="absolute inset-0 opacity-60 blur-3xl transition-[background] duration-700" style={{ background: slide.glow }} aria-hidden="true" />
@@ -121,7 +122,8 @@ export default function Story({ session, onClose }: { session: Session; onClose:
           Card {index + 1} of {slides.length}
         </p>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

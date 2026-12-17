@@ -103,7 +103,9 @@ export async function priceOnDay(symbol: string, ts: number): Promise<number | u
     const rows = await getJson<Kline[]>(`${BINANCE}?symbol=${symbol}&interval=1d&startTime=${start}&limit=1`, {
       retries: 1,
     });
-    return rows.length ? Number(rows[0][4]) : undefined;
+    // Binance returns the first candle at or after startTime; ignore it if the pair listed much later.
+    if (!rows.length || rows[0][0] - start > 10 * 86400 * 1000) return undefined;
+    return Number(rows[0][4]);
   } catch {
     return undefined;
   }

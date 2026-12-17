@@ -23,7 +23,7 @@ Only transactions the wallet sent count toward the stats. Very large wallets are
 
 **Gas in USD.** Each fee is priced at the gas token's average price for the month it was paid, using Binance's public market data. It is not priced at today's rate.
 
-**How early.** "Arrived at" is your first block on a chain divided by the chain's latest block. It shows how much of the chain's history existed before you showed up, without relying on launch dates.
+**How early.** "Arrived" counts the days between a chain's first block and the wallet's first transaction on it. The first-block date comes from the explorer, so no launch dates are hard-coded.
 
 **Airdrop checks.** For each past drop, TrackDrop looks for the token arriving in the wallet during the claim window (`tokentx` on the claim chain). If it finds the token, the drop is marked claimed and valued on the claim day and today. If not, a simplified version of the published criteria is applied to activity before the snapshot. That gives one of four results: qualified but unclaimed, under the bar, arrived late, or not there.
 

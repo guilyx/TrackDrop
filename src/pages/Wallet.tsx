@@ -186,7 +186,7 @@ function Ledger({ session, j, onPlay, onRefresh }: { session: Session; j: Journe
         </div>
       </Section>
 
-      <Section eyebrow="Every chain" title="The ledger" aside={<p className="max-w-xs text-[13px] text-fog">“Arrived at” is how much of the chain's current block height existed when you first showed up.</p>}>
+      <Section eyebrow="Every chain" title="The ledger" aside={<p className="max-w-xs text-[13px] text-fog">“Arrived” counts days from the chain's first block to your first transaction on it.</p>}>
         <ChainTable j={j} />
       </Section>
 

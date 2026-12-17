@@ -14,6 +14,8 @@ export interface AirdropResult {
   /** Estimated Arbitrum points, for the ARB drop. */
   points?: number;
   daysLate?: number;
+  /** For "close": the wallet was around but never touched the protocol. */
+  notUsed?: boolean;
   /** Filled in once prices load. */
   claimUsd?: number;
   todayUsd?: number;
@@ -48,11 +50,28 @@ export function arbitrumPoints(arbTxs: Tx[], novaTxs: Tx[]): number {
   return pts;
 }
 
-function ruleMet(rule: Rule, before: Tx[], data: WalletData, snapshot: number): { met: boolean; points?: number } {
+const weeksOf = (txs: Tx[]) => new Set(txs.map((t) => Math.floor((t.ts + 3 * DAY) / (7 * DAY)))).size;
+const daysOf = (txs: Tx[]) => new Set(txs.map((t) => Math.floor(t.ts / DAY))).size;
+
+/** OP airdrop #1: 776.86 OP for using Optimism on more than one day, +1,692.49 for 4+ active weeks. */
+export function optimismAmount(before: Tx[]): number {
+  if (daysOf(before) < 2) return 0;
+  return 776.86 + (weeksOf(before) >= 4 ? 1692.49 : 0);
+}
+
+function ruleMet(rule: Rule, before: Tx[], data: WalletData, snapshot: number): { met: boolean; points?: number; amount?: number } {
   switch (rule.kind) {
     case 'activity': {
-      const months = monthsOf(before);
-      return { met: before.length >= rule.minTxs && months >= (rule.minMonths ?? 1) };
+      const span = before.length ? (before[before.length - 1].ts - before[0].ts) / DAY : 0;
+      const contracts = new Set(before.map((t) => t.to).filter(Boolean)).size;
+      const met =
+        before.length >= Math.max(1, rule.minTxs ?? 1) &&
+        monthsOf(before) >= (rule.minMonths ?? 0) &&
+        daysOf(before) >= (rule.minDays ?? 0) &&
+        weeksOf(before) >= (rule.minWeeks ?? 0) &&
+        contracts >= (rule.minContracts ?? 0) &&
+        span >= (rule.minSpanDays ?? 0);
+      return { met };
     }
     case 'contracts': {
       const set = new Set(rule.contracts.map((c) => c.toLowerCase()));
@@ -63,6 +82,12 @@ function ruleMet(rule: Rule, before: Tx[], data: WalletData, snapshot: number): 
       const points = arbitrumPoints(before, nova);
       return { met: points >= 3, points };
     }
+    case 'optimism-1': {
+      const amount = optimismAmount(before);
+      return { met: amount > 0, amount: amount || undefined };
+    }
+    case 'claim-only':
+      return { met: false };
   }
 }
 
@@ -106,8 +131,8 @@ export function evaluateAirdrop(def: AirdropDef, data: WalletData, claims?: Toke
   }
 
   const before = h.txs.filter((t) => t.ts < snapshot);
-  const { met, points } = ruleMet(def.rule, before, data, snapshot);
-  const estAmount = met ? tierAmount(def, points) : undefined;
+  const { met, points, amount } = ruleMet(def.rule, before, data, snapshot);
+  const estAmount = met ? amount ?? tierAmount(def, points) : undefined;
 
   if (claim) {
     return { def, status: 'claimed', detail: `Claimed ${def.ticker} on ${new Date(claim.ts * 1000).toISOString().slice(0, 10)}.`, claim, points, estAmount };
@@ -116,9 +141,24 @@ export function evaluateAirdrop(def: AirdropDef, data: WalletData, claims?: Toke
     return {
       def,
       status: 'eligible',
-      detail: 'Your activity before the snapshot fits the criteria, but no claim from this wallet turned up.',
+      detail:
+        def.strength === 'strong'
+          ? 'Your activity before the snapshot fits the criteria, but no claim from this wallet turned up.'
+          : `Active before the snapshot, which may have been enough: ${def.criteria} No claim turned up.`,
       points,
       estAmount,
+    };
+  }
+  if (def.rule.kind === 'claim-only') {
+    return { def, status: 'absent', detail: `No claim found. ${def.criteria}` };
+  }
+  if (before.length > 0 && def.rule.kind === 'contracts') {
+    const chainName = def.chainId === 1 ? 'Ethereum' : 'the chain';
+    return {
+      def,
+      status: 'close',
+      notUsed: true,
+      detail: `Active on ${chainName} before the snapshot (${before.length} tx), but never used ${def.project}.`,
     };
   }
   if (before.length > 0) {

@@ -40,8 +40,8 @@ export function pickArchetype(j: Facts): Archetype {
   const sortedCounts = j.chains.map((c) => c.txs).sort((a, b) => a - b);
   const median = sortedCounts[Math.floor(sortedCounts.length / 2)];
   const earliest = j.chains
-    .filter((c) => c.earlyPct !== undefined && c.txs >= 3)
-    .sort((a, b) => a.earlyPct! - b.earlyPct!)[0];
+    .filter((c) => c.chainId !== 1 && c.chainAgeDays !== undefined && c.txs >= 3)
+    .sort((a, b) => a.chainAgeDays! - b.chainAgeDays!)[0];
 
   if (j.totalTxs >= 60 && j.nightShare >= 0.35)
     return {
@@ -50,11 +50,14 @@ export function pickArchetype(j: Facts): Archetype {
       line: `${pct(j.nightShare)} of your transactions went out between midnight and 6am.`,
     };
 
-  if (earliest && earliest.earlyPct! <= 3 && earliest.chainId !== 1)
+  if (earliest && earliest.chainAgeDays! <= 30)
     return {
       id: 'early',
       title: 'Early',
-      line: `You were on ${CHAIN_BY_ID.get(earliest.chainId)?.name} before it had produced ${Math.max(1, Math.ceil(earliest.earlyPct!))}% of the blocks it has today.`,
+      line:
+        earliest.chainAgeDays === 0
+          ? `You were on ${CHAIN_BY_ID.get(earliest.chainId)?.name} the day its first block was produced.`
+          : `You were on ${CHAIN_BY_ID.get(earliest.chainId)?.name} ${earliest.chainAgeDays} day${earliest.chainAgeDays === 1 ? '' : 's'} after its first block.`,
     };
 
   if (used >= 8)

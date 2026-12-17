@@ -194,10 +194,20 @@ async function priceAirdrops(results: AirdropResult[]) {
         const p = await priceOnDay(r.def.binance, at);
         if (p !== undefined) r.claimUsd = amount * p;
       }
-      const now = spot[r.def.coingecko];
+      const now = spot[r.def.coingecko] ?? (r.def.binance ? await binanceSpot(r.def.binance) : undefined);
       if (now !== undefined) r.todayUsd = amount * now;
     }),
   );
+}
+
+async function binanceSpot(symbol: string): Promise<number | undefined> {
+  try {
+    const res = await getJson<{ price?: string }>(`https://data-api.binance.vision/api/v3/ticker/price?symbol=${symbol}`, { retries: 1 });
+    const p = Number(res.price);
+    return Number.isFinite(p) ? p : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 const stores = new Map<string, SessionStore>();

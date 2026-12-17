@@ -1,5 +1,5 @@
-import { CHAINS, type Chain } from './chains.ts';
-import { fetchTxs, sourceLabel, usableSources } from './sources.ts';
+import { CHAINS, type Chain, type Source } from './chains.ts';
+import { fetchGenesisTs, fetchTxs, sourceLabel, usableSources } from './sources.ts';
 import { readJson, writeJson } from './storage.ts';
 import type { ChainHistory, WalletData } from '../analysis/types.ts';
 
@@ -12,12 +12,21 @@ export interface CrawlEvent {
 }
 
 const CACHE_TTL_MS = 60 * 60 * 1000;
-const cacheKey = (address: string) => `trackdrop:wallet:${address.toLowerCase()}`;
+const cacheKey = (address: string) => `trackdrop:v1:wallet:${address.toLowerCase()}`;
 
 export function cachedWallet(address: string): WalletData | null {
   const hit = readJson<WalletData>(cacheKey(address));
   if (!hit || Date.now() - hit.fetchedAt > CACHE_TTL_MS) return null;
   return hit;
+}
+
+async function genesisFor(chain: Chain, source: Source, opts: { apiKey?: string; signal?: AbortSignal }): Promise<number | undefined> {
+  const key = `trackdrop:genesis:${chain.id}`;
+  const hit = readJson<number>(key);
+  if (hit) return hit;
+  const ts = await fetchGenesisTs(chain, source, opts);
+  if (ts) writeJson(key, ts);
+  return ts;
 }
 
 export async function crawlChain(
@@ -40,8 +49,9 @@ export async function crawlChain(
         signal: opts.signal,
         onPage: (count) => opts.onEvent?.({ chainId: chain.id, status: 'loading', count, source: label }),
       });
+      const genesisTs = page.txs.length ? await genesisFor(chain, source, opts) : undefined;
       opts.onEvent?.({ chainId: chain.id, status: 'done', count: page.txs.length, source: label });
-      return { chainId: chain.id, status: 'done', source: label, ...page };
+      return { chainId: chain.id, status: 'done', source: label, genesisTs, ...page };
     } catch (err) {
       if (opts.signal?.aborted) throw err;
       lastError = err instanceof Error ? err.message : String(err);

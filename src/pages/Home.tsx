@@ -57,12 +57,12 @@ const FEATURES = [
   {
     n: '02',
     title: 'The ledger',
-    body: 'Everything behind the cards in one page: every chain, every month, every year. How early you were on each network, measured by block height rather than vibes.',
+    body: 'Everything behind the cards in one page: every chain, every month, every year. How early you were on each network, counted in days from its first block.',
   },
   {
     n: '03',
     title: 'The airdrops',
-    body: 'A check against past drops from UNI to MegaETH: claimed, qualified but unclaimed, close, or late. Plus what still looks farmable, and a calculator to tell you whether it is worth the gas.',
+    body: 'A check against past drops from UNI to Linea: claimed, qualified but unclaimed, close, or late. Plus what still looks farmable, and a calculator to tell you whether it is worth the gas.',
   },
 ];
 

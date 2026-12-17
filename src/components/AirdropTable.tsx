@@ -11,14 +11,15 @@ const STATUS: Record<AirdropStatus, { label: string; color: string; icon: string
   unknown: { label: "Can't check", color: 'var(--color-fog)', icon: 'M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 18v.5' },
 };
 
-export function StatusBadge({ status }: { status: AirdropStatus }) {
+export function StatusBadge({ status, weak, notUsed }: { status: AirdropStatus; weak?: boolean; notUsed?: boolean }) {
   const s = STATUS[status];
+  const label = status === 'eligible' && weak ? 'Possibly qualified' : notUsed ? "Didn't use it" : s.label;
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[13px]" style={{ color: s.color }}>
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d={s.icon} />
       </svg>
-      <span className="text-bone/90">{s.label}</span>
+      <span className="text-bone/90">{label}</span>
     </span>
   );
 }
@@ -41,10 +42,10 @@ export default function AirdropTable({ results, showAbsent = false }: { results:
               snapshot {dateS(Date.parse(r.def.snapshot) / 1000)} · {CHAIN_BY_ID.get(r.def.chainId)?.name}
             </p>
           </div>
-          <StatusBadge status={r.status} />
+          <StatusBadge status={r.status} weak={r.def.strength === 'weak'} notUsed={r.notUsed} />
           <p className="text-[14px] leading-relaxed text-mist">
             {r.detail}
-            {r.status === 'eligible' && r.estAmount ? ` Fixed allocation: ${int(r.estAmount)} ${r.def.ticker}.` : ''}
+            {r.status === 'eligible' && r.estAmount ? ` Estimated allocation: ${int(r.estAmount)} ${r.def.ticker}.` : ''}
           </p>
           <div className="text-left sm:text-right">
             {r.claim && <p className="font-mono text-[14px]">{tokenAmount(r.claim.amount)} {r.def.ticker}</p>}

@@ -37,8 +37,10 @@ export interface ChainHistory {
   received: number;
   /** Timestamp of the first transaction received, if any. */
   firstReceivedTs?: number;
-  /** Latest block seen by the explorer, used to say how early the wallet was. */
+  /** Latest block seen by the explorer. */
   headBlock?: number;
+  /** Timestamp of the chain's block 1, used to say how early the wallet was. */
+  genesisTs?: number;
   capped?: boolean;
   source?: string;
   error?: string;
