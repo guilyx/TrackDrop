@@ -49,7 +49,8 @@ export function Footer() {
       <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
         <div className="max-w-md space-y-2">
           <p className="text-mist">
-            Runs entirely in your browser. Your address goes to public block explorers and nowhere else.
+            Runs in your browser. Your address is read from public block explorers. The site shows ads and counts visits
+            with Google and Vercel Analytics.
           </p>
           <p>
             Estimates, not financial advice. Eligibility checks are approximations of published criteria.

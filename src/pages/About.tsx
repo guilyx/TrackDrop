@@ -57,7 +57,10 @@ export default function About() {
         <Q q="Privacy">
           <p>
             Nothing is stored on a server. Results are cached in your browser's local storage for an hour so a refresh doesn't hit the explorers again.
-            Anonymous page views are counted with Vercel Analytics.
+          </p>
+          <p>
+            The site shows ads through Google AdSense and counts page views with Google Analytics and Vercel Analytics. Analytics page views are sent
+            with the page type only, not the wallet in the URL. AdSense ad requests do include the full page address, wallet included.
           </p>
         </Q>
       </div>

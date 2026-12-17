@@ -22,6 +22,33 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:site" content="@rangonomics" />
     <meta name="twitter:creator" content="@guilyx" />
+
+    <!-- Google tag (gtag.js). Page views are sent with the route type only, never the wallet in the URL. -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-J0F0S558N9"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() {
+        dataLayer.push(arguments);
+      }
+      gtag('js', new Date());
+      gtag('config', 'G-J0F0S558N9', { send_page_view: false });
+      (function () {
+        function track() {
+          var route = (location.hash.replace(/^#\/?/, '').split('/')[0] || 'home').split('?')[0];
+          gtag('event', 'page_view', {
+            page_location: location.origin + location.pathname + '#/' + route,
+            page_title: document.title,
+          });
+        }
+        track();
+        window.addEventListener('hashchange', track);
+      })();
+    </script>
+    <script
+      async
+      src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5201491656980778"
+      crossorigin="anonymous"
+    ></script>
   </head>
   <body>
     <div id="root"></div>
