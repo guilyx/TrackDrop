@@ -1,3 +1,5 @@
+import type { ChainId, Family } from '../lib/chains.ts';
+
 /**
  * Past airdrops TrackDrop checks a wallet against.
  *
@@ -31,16 +33,36 @@ export type Allocation =
   | { kind: 'tiers'; tiers: { min: number; amount: number }[] }
   | { kind: 'variable' };
 
+
+/** Another chain the same token could be claimed on (e.g. ZRO on every LayerZero chain). */
+export interface ExtraClaim {
+  chainId: number;
+  token: string;
+  distributors?: string[];
+  mintOnClaim?: boolean;
+}
+
 export interface AirdropDef {
   id: string;
   ticker: string;
   project: string;
+  /** Address family the drop went to. Defaults to EVM. */
+  family?: Family;
   /** Chain where the qualifying activity happened. */
-  chainId: number;
+  chainId: ChainId;
   /** Chain where the token was claimed. */
-  claimChainId: number;
-  /** Token contract on the claim chain. */
+  claimChainId: ChainId;
+  /** Token contract (EVM, Starknet), mint (Solana) or denom (Cosmos) on the claim chain. */
   token: string;
+  /** Solana: SPL Token or Token-2022. */
+  tokenProgram?: 'spl' | 'token2022';
+  /** Starknet: whether Transfer's from/to are event keys (Cairo 1 OZ) or data (Cairo 0). */
+  starknetLayout?: 'keys' | 'data';
+  extraClaims?: ExtraClaim[];
+  /** Starknet: block range of the claim window, so event queries stay small. */
+  claimBlocks?: [number, number];
+  /** Hyperliquid: ledger update type that records the distribution. */
+  ledgerType?: string;
   /** Contracts the claim transaction went to, or that sent the tokens. */
   distributors?: string[];
   /** The claim mints the token straight to the recipient (transfer from 0x0). */

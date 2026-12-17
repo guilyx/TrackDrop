@@ -153,3 +153,29 @@ describe('airdrop data', () => {
     }
   });
 });
+
+describe('several wallets in one profile', () => {
+  it('keeps the best outcome and adds up claims from two wallets', async () => {
+    const { evaluateAll } = await import('./airdrops.ts');
+    const other = '0x00000000000000000000000000000000000000ee';
+    const data: WalletData = {
+      address: ME,
+      addresses: [
+        { family: 'evm', address: ME },
+        { family: 'evm', address: other },
+      ],
+      fetchedAt: 0,
+      chains: [
+        { chainId: 10, address: ME, status: 'done', txs: [tx('2022-01-01T00:00:00Z')], received: 0 },
+        { chainId: 10, address: other, status: 'done', txs: [tx('2022-01-01T00:00:00Z', { from: other }), tx('2022-02-01T00:00:00Z', { from: other })], received: 0 },
+      ],
+    };
+    const claims = {
+      [`test|${ME}`]: [claimTransfer('0x1', '2022-06-01T00:00:00Z')],
+      [`test|${other}`]: [{ ...claimTransfer('0x2', '2022-06-02T00:00:00Z'), to: other }],
+    };
+    const [r] = evaluateAll(data, claims, [def]);
+    expect(r.status).toBe('claimed');
+    expect(r.claim?.amount).toBe(800);
+  });
+});

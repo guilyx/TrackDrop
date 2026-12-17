@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import type { Session } from '../lib/session.ts';
 import type { Journey } from '../analysis/journey.ts';
 import type { AirdropResult } from '../analysis/airdrops.ts';
-import { CHAIN_BY_ID, txUrl } from '../lib/chains.ts';
+import { chainName, getChain, txUrl } from '../lib/chains.ts';
+import { FAMILY_LABEL } from '../lib/addresses.ts';
 import { ERAS } from '../data/eras.ts';
 import { seriesColor } from '../lib/palette.ts';
 import { methodName } from '../analysis/methods.ts';
@@ -41,7 +42,6 @@ const glow = {
   oxblood: 'radial-gradient(90% 55% at 50% 0%, rgb(199 76 65 / 0.20), transparent 72%)',
 };
 
-const chainName = (id: number) => CHAIN_BY_ID.get(id)?.name ?? `Chain ${id}`;
 
 /* ---------- shared pieces ---------- */
 
@@ -108,8 +108,10 @@ function Cover({ j, s }: { j: Journey; s: Session }) {
         <em className="text-copper-bright">Here’s how it went.</em>
       </Headline>
       <p className="mt-4 animate-fade font-mono text-[13px] text-fog [animation-delay:300ms]">
-        {s.ens ? `${s.ens} · ` : ''}
-        {shortAddr(j.address)} · one ring per calendar year
+        {(s.addresses?.length ?? 0) > 1
+          ? `${s.addresses!.length} wallets · ${[...new Set(s.addresses!.map((a) => FAMILY_LABEL[a.family]))].join(', ')}`
+          : `${s.ens ? `${s.ens} · ` : ''}${shortAddr(j.address)}`}{' '}
+        · one ring per calendar year
       </p>
     </>
   );
@@ -119,17 +121,18 @@ const NUMBER_WORDS: Record<number, string> = { 1: 'One', 2: 'Two', 3: 'Three', 4
 
 function Origin({ j, names }: { j: Journey; names: Record<string, string> }) {
   const tx = j.first.tx;
-  const method = tx.to ? methodName(tx.method, names) : 'contract deployment';
+  const chain = getChain(j.first.chainId);
+  const method = tx ? (chain?.family === 'evm' && !tx.to ? 'contract deployment' : methodName(tx.method, names)) : null;
   const now = useNow();
-  const ago = (now - tx.ts) / 86400;
+  const ago = (now - j.first.ts) / 86400;
   return (
     <>
       <Eyebrow>Where it started</Eyebrow>
       <Headline>
-        It started on <em className="text-verdigris">{date(tx.ts)}</em>.
+        It started on <em className="text-verdigris">{date(j.first.ts)}</em>.
       </Headline>
       <Body>
-        Your first transaction went out on {chainName(j.first.chainId)}
+        Your first {tx ? 'transaction' : 'recorded activity'} was on {chainName(j.first.chainId)}
         {method ? (
           <>
             {' '}
@@ -141,16 +144,20 @@ function Origin({ j, names }: { j: Journey; names: Record<string, string> }) {
       <Spacer />
       <div>
         <Row label="Chain" value={chainName(j.first.chainId)} delay={200} />
-        <Row label="Gas paid" value={tx.fee > 0 ? `${tx.fee.toPrecision(2)} ${CHAIN_BY_ID.get(j.first.chainId)?.gas ?? ''}` : '—'} delay={260} />
-        <Row
-          label="Transaction"
-          value={
-            <a data-interactive className="link font-mono text-[14px]" href={txUrl(j.first.chainId, tx.hash)} target="_blank" rel="noreferrer">
-              {shortAddr(tx.hash)}
-            </a>
-          }
-          delay={320}
-        />
+        {tx && tx.fee > 0 && chain?.gas !== 'NONE' && (
+          <Row label="Fee paid" value={`${tx.fee.toPrecision(2)} ${chain?.gas === 'USD' ? 'USDC' : chain?.gas ?? ''}`} delay={260} />
+        )}
+        {tx && (
+          <Row
+            label="Transaction"
+            value={
+              <a data-interactive className="link font-mono text-[14px]" href={txUrl(j.first.chainId, tx.hash)} target="_blank" rel="noreferrer">
+                {shortAddr(tx.hash)}
+              </a>
+            }
+            delay={320}
+          />
+        )}
       </div>
     </>
   );
@@ -204,7 +211,7 @@ function TopChains({ j }: { j: Journey }) {
                 style={{ width: `${(c.txs / top[0].txs) * 100}%`, background: seriesColor(i), animationDelay: `${300 + i * 90}ms` }}
               />
             </div>
-            <p className="mt-1 font-mono text-[11px] text-fog">since {dateS(c.first.ts)}</p>
+            <p className="mt-1 font-mono text-[11px] text-fog">{c.firstTs ? `since ${dateS(c.firstTs)}` : 'count only'}</p>
           </li>
         ))}
       </ol>
@@ -299,18 +306,20 @@ function Gas({ j }: { j: Journey }) {
       <Body delay={200}>Priced at the month you paid it, not at today's price.</Body>
       <Spacer />
       <div>
-        <Row
-          label="Most expensive"
-          value={
-            <>
-              {usd(j.priciest.usd, { cents: true })}
-              <span className="block font-mono text-[12px] text-fog">
-                {date(j.priciest.tx.ts)} · {chainName(j.priciest.chainId)}
-              </span>
-            </>
-          }
-          delay={200}
-        />
+        {j.priciest && (
+          <Row
+            label="Most expensive"
+            value={
+              <>
+                {usd(j.priciest.usd, { cents: true })}
+                <span className="block font-mono text-[12px] text-fog">
+                  {date(j.priciest.ts)} · {chainName(j.priciest.chainId)}
+                </span>
+              </>
+            }
+            delay={200}
+          />
+        )}
         {j.failedTxs > 0 && (
           <Row
             label="Reverted"
@@ -323,7 +332,7 @@ function Gas({ j }: { j: Journey }) {
             delay={260}
           />
         )}
-        <Row label="Per transaction" value={usd(j.gasUsd / j.totalTxs, { cents: true })} delay={320} />
+        <Row label="Per transaction" value={usd(j.gasUsd / Math.max(1, j.detailedTxs), { cents: true })} delay={320} />
       </div>
     </>
   );
@@ -369,6 +378,7 @@ function Rhythm({ j }: { j: Journey }) {
 }
 
 function BigDay({ j }: { j: Journey }) {
+  if (!j.busiestDay) return null;
   return (
     <>
       <Eyebrow>Your biggest day</Eyebrow>
@@ -580,9 +590,9 @@ export function buildSlides(s: Session, onClose: () => void): SlideDef[] {
   if (j.chains.length > 1) add('chains', glow.copper, () => <TopChains j={j} />, 8000);
   if (j.chains.some((c) => c.chainId !== 1 && c.earlyPct !== undefined && c.earlyPct < 25)) add('early', glow.verdigrisLow, () => <Early j={j} />, 7500);
   if (j.years.length > 1) add('years', glow.brass, () => <Years j={j} />, 8000);
-  add('gas', glow.copper, () => <Gas j={j} />, 7500);
-  if (j.totalTxs >= 10) add('rhythm', glow.plum, () => <Rhythm j={j} />, 7500);
-  if (j.activeDays >= 3) add('bigday', glow.slate, () => <BigDay j={j} />, 7000);
+  if (j.gasUsd > 0) add('gas', glow.copper, () => <Gas j={j} />, 7500);
+  if (j.detailedTxs >= 10) add('rhythm', glow.plum, () => <Rhythm j={j} />, 7500);
+  if (j.activeDays >= 3 && j.busiestDay) add('bigday', glow.slate, () => <BigDay j={j} />, 7000);
   if (j.topMethods.some((m) => m.method !== '0x')) add('habits', glow.brass, () => <Habits j={j} s={s} />, 7500);
   add('archetype', glow.copperTop, () => <ArchetypeSlide j={j} />, 6500);
   if (results.some((r) => r.status === 'claimed')) add('caught', glow.verdigris, () => <Caught results={results} />, 8500);

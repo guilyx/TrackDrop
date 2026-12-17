@@ -1,5 +1,5 @@
 import type { AirdropResult, AirdropStatus } from '../analysis/airdrops.ts';
-import { CHAIN_BY_ID } from '../lib/chains.ts';
+import { getChain } from '../lib/chains.ts';
 import { dateS, int, tokenAmount, usd } from '../lib/format.ts';
 
 const STATUS: Record<AirdropStatus, { label: string; color: string; icon: string }> = {
@@ -39,7 +39,7 @@ export default function AirdropTable({ results, showAbsent = false }: { results:
             <span className="text-[17px] font-medium">{r.def.ticker}</span>
             <span className="ml-2 text-[14px] text-mist">{r.def.project}</span>
             <p className="mt-0.5 font-mono text-[11px] text-fog">
-              snapshot {dateS(Date.parse(r.def.snapshot) / 1000)} · {CHAIN_BY_ID.get(r.def.chainId)?.name}
+              snapshot {dateS(Date.parse(r.def.snapshot) / 1000)} · {getChain(r.def.chainId)?.name}
             </p>
           </div>
           <StatusBadge status={r.status} weak={r.def.strength === 'weak'} notUsed={r.notUsed} />

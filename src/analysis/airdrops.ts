@@ -1,4 +1,5 @@
 import type { ChainHistory, TokenTransfer, Tx, WalletData } from './types.ts';
+import type { ChainId } from '../lib/chains.ts';
 import { AIRDROPS, type AirdropDef, type Rule } from '../data/airdrops.ts';
 
 export type AirdropStatus = 'claimed' | 'eligible' | 'close' | 'late' | 'absent' | 'unknown';
@@ -19,6 +20,8 @@ export interface AirdropResult {
   daysLate?: number;
   /** For "close": the wallet was around but never touched the protocol. */
   notUsed?: boolean;
+  /** Which of the profile's addresses this result is for. */
+  address?: string;
   /** Filled in once prices load. */
   claimUsd?: number;
   todayUsd?: number;
@@ -28,8 +31,8 @@ const DAY = 86400;
 const ZERO = '0x0000000000000000000000000000000000000000';
 const tsOf = (iso: string) => Date.parse(iso) / 1000;
 
-function history(data: WalletData, chainId: number): ChainHistory | undefined {
-  return data.chains.find((c) => c.chainId === chainId);
+function history(data: WalletData, chainId: ChainId): ChainHistory | undefined {
+  return data.chains.find((c) => String(c.chainId) === String(chainId));
 }
 
 const monthsOf = (txs: Tx[]) =>
@@ -115,17 +118,20 @@ export function evaluateAirdrop(def: AirdropDef, data: WalletData, claims?: Toke
   const claimStart = tsOf(def.claimStart);
   const claimEnd = def.claimEnd ? tsOf(def.claimEnd) : claimStart + 365 * DAY;
   const h = history(data, def.chainId);
-  const me = data.address.toLowerCase();
+  // Solana addresses are case-sensitive; EVM and Starknet are compared lowercase.
+  const me = (def.family ?? 'evm') === 'solana' ? data.address : data.address.toLowerCase();
 
   const claimChainTxs = new Map((history(data, def.claimChainId)?.txs ?? []).map((t) => [t.hash, t]));
-  const distributors = new Set((def.distributors ?? []).map((d) => d.toLowerCase()));
+  const norm = (a: string) => ((def.family ?? 'evm') === 'solana' ? a : a.toLowerCase());
+  const distributors = new Set([...(def.distributors ?? []), ...(def.extraClaims ?? []).flatMap((x) => x.distributors ?? [])].map(norm));
+  const mintChains = def.mintOnClaim || def.extraClaims?.some((x) => x.mintOnClaim);
   const matches = (claims ?? [])
     .filter((c) => c.to === me && c.ts >= claimStart - DAY && c.ts <= claimEnd)
     .filter((c) => {
       // Tokens sent by a known claim contract or treasury count, whoever sent the transaction:
       // many claims went through relayers, smart wallets or claim bots.
       if (distributors.has(c.from)) return true;
-      if (def.mintOnClaim && c.from === ZERO) return true;
+      if (mintChains && c.from === ZERO) return true;
       const own = claimChainTxs.get(c.hash);
       if (own && distributors.has(own.to)) return true;
       // Without a known distributor, accept a transfer the wallet itself triggered early in the window.
@@ -201,8 +207,47 @@ export function evaluateAirdrop(def: AirdropDef, data: WalletData, claims?: Toke
   return { def, status: 'absent', detail: 'No activity on this chain.' };
 }
 
-export function evaluateAll(data: WalletData, claims: Record<string, TokenTransfer[] | undefined>): AirdropResult[] {
-  return AIRDROPS.map((def) => evaluateAirdrop(def, data, claims[def.id]));
+const RANK: AirdropStatus[] = ['claimed', 'eligible', 'close', 'late', 'unknown', 'absent'];
+
+/** Addresses in the profile that a drop could have gone to. */
+export function addressesFor(def: AirdropDef, data: WalletData): string[] {
+  const family = def.family ?? 'evm';
+  const want = family === 'hyperliquid' ? 'evm' : family;
+  const list = (data.addresses ?? [{ family: 'evm' as const, address: data.address }]).filter((a) => a.family === want).map((a) => a.address);
+  if (family === 'cosmos') {
+    // Cosmos histories carry the chain-specific address.
+    return [...new Set(data.chains.filter((c) => String(c.chainId) === String(def.claimChainId) && c.address).map((c) => c.address!))];
+  }
+  return list;
+}
+
+/** The profile as seen by one address: only that address's histories. */
+export function viewFor(data: WalletData, address: string): WalletData {
+  return { ...data, address, chains: data.chains.filter((c) => !c.address || c.address === address) };
+}
+
+/**
+ * Evaluate every drop for every address that could have received it, keeping the best outcome.
+ * `claims` is keyed by `${airdropId}|${address}`.
+ */
+export function evaluateAll(data: WalletData, claims: Record<string, TokenTransfer[] | undefined>, defs: AirdropDef[] = AIRDROPS): AirdropResult[] {
+  const out: AirdropResult[] = [];
+  for (const def of defs) {
+    const addrs = addressesFor(def, data);
+    if (!addrs.length) continue;
+    const results = addrs.map((a) => ({ ...evaluateAirdrop(def, viewFor(data, a), claims[`${def.id}|${a}`]), address: a }));
+    results.sort((a, b) => RANK.indexOf(a.status) - RANK.indexOf(b.status));
+    const best = results[0];
+    // Two wallets that both claimed: add them up.
+    const claimed = results.filter((r) => r.status === 'claimed' && r.claim);
+    if (claimed.length > 1) {
+      best.claim = { ...claimed[0].claim!, amount: claimed.reduce((s, r) => s + r.claim!.amount, 0) };
+      best.claimParts = claimed.flatMap((r) => r.claimParts ?? [r.claim!]);
+      best.detail = `Claimed by ${claimed.length} of your wallets.`;
+    }
+    out.push(best);
+  }
+  return out;
 }
 
 export { AIRDROPS };

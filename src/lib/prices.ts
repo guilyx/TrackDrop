@@ -37,6 +37,11 @@ const GAS_SYMBOLS: Record<Chain['gas'], string[]> = {
   BERA: ['BERAUSDT'],
   MON: ['MONUSDT'],
   MNT: [],
+  SOL: ['SOLUSDT'],
+  STRK: ['STRKUSDT'],
+  TIA: ['TIAUSDT'],
+  USD: [],
+  NONE: [],
 };
 
 const GAS_COINGECKO: Record<Chain['gas'], string> = {
@@ -45,7 +50,15 @@ const GAS_COINGECKO: Record<Chain['gas'], string> = {
   BERA: 'berachain-bera',
   MON: 'monad',
   MNT: 'mantle',
+  SOL: 'solana',
+  STRK: 'starknet',
+  TIA: 'celestia',
+  USD: '',
+  NONE: '',
 };
+
+/** Gas tokens with a fixed price. */
+const FIXED: Partial<Record<Chain['gas'], number>> = { USD: 1, NONE: 0 };
 
 export interface GasPriceBook {
   /** USD price of one unit of the gas token at a given time. */
@@ -64,7 +77,7 @@ function lookup(series: MonthlyPrices | undefined, ts: number): number | undefin
 }
 
 export async function loadGasPrices(gasTokens: Chain['gas'][]): Promise<GasPriceBook> {
-  const wanted = [...new Set(gasTokens)];
+  const wanted = [...new Set(gasTokens)].filter((g) => FIXED[g] === undefined);
   const series = new Map<Chain['gas'], MonthlyPrices>();
   await Promise.all(
     wanted.map(async (g) => {
@@ -86,12 +99,13 @@ export async function loadGasPrices(gasTokens: Chain['gas'][]): Promise<GasPrice
     /* spot prices are a fallback only */
   }
   const current = (g: Chain['gas']) => {
+    if (FIXED[g] !== undefined) return FIXED[g]!;
     const s = series.get(g);
     const last = s && s.size ? s.get([...s.keys()].sort().at(-1)!) : undefined;
     return spot[GAS_COINGECKO[g]] ?? last ?? 0;
   };
   return {
-    at: (g, ts) => lookup(series.get(g), ts) ?? current(g),
+    at: (g, ts) => (FIXED[g] !== undefined ? FIXED[g]! : lookup(series.get(g), ts) ?? current(g)),
     current,
   };
 }

@@ -108,7 +108,7 @@ export function sampleWallet(): WalletData {
     chain.txs.sort((a, b) => a.ts - b.ts);
   }
 
-  cache = { address: me, fetchedAt: Date.now(), chains, sample: true };
+  cache = { address: me, addresses: [{ family: 'evm', address: me }], fetchedAt: Date.now(), chains: chains.map((c) => ({ ...c, address: me })), sample: true };
   return cache;
 }
 
@@ -126,7 +126,7 @@ export function sampleClaims(): Record<string, TokenTransfer[]> {
   for (const [id, chainId, iso] of CLAIMS) {
     const def = AIRDROPS.find((a) => a.id === id);
     if (!def || def.claimChainId !== chainId) continue;
-    out[id] = [
+    out[`${id}|${SAMPLE_ADDRESS}`] = [
       {
         hash: `0xc1a1${id}`.padEnd(66, '0'),
         ts: dayTs(iso) + 15 * 3600,

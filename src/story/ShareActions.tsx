@@ -8,12 +8,13 @@ export default function ShareActions({ session, journey, onClose }: { session: S
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const caught = (session.airdrops ?? []).filter((r) => r.status === 'claimed').length;
-  const input = session.sample ? 'sample' : session.ens ?? session.address ?? '';
+  const input = session.sample ? 'sample' : session.input;
 
   const save = async () => {
     setBusy(true);
     try {
-      const blob = await renderShareCard(journey, { name: session.ens, caught, sample: session.sample });
+      const many = (session.addresses?.length ?? 0) > 1 ? `${session.addresses!.length} wallets` : undefined;
+      const blob = await renderShareCard(journey, { name: many ?? session.ens, caught, sample: session.sample });
       const file = new File([blob], `trackdrop-${(session.ens ?? session.address ?? 'wallet').slice(0, 12)}.png`, { type: 'image/png' });
       if (navigator.canShare?.({ files: [file] }) && matchMedia('(pointer: coarse)').matches) {
         await navigator.share({ files: [file], title: 'TrackDrop' });

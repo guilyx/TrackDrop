@@ -4,7 +4,7 @@ import AddressForm from '../components/AddressForm.tsx';
 import AirdropTable from '../components/AirdropTable.tsx';
 import Estimator from '../components/Estimator.tsx';
 import { useSession, type Session } from '../lib/session.ts';
-import { CHAIN_BY_ID } from '../lib/chains.ts';
+import { getChain } from '../lib/chains.ts';
 import { CAPITAL_DEFAULT, CLOSED, DEADLINES, DEFAULT_ODDS, FARM, REVIEWED, STATUS_LABEL, type FarmTarget } from '../data/farm.ts';
 import { dateS, duration, int, shortAddr } from '../lib/format.ts';
 import type { EstimatorInput } from '../analysis/estimator.ts';
@@ -43,7 +43,7 @@ function standingFor(t: FarmTarget, s: Session | undefined, now: number): Standi
     const h = s.data.chains.find((c) => c.chainId === id);
     if (!h || h.status !== 'done') continue;
     readable = true;
-    const chain = CHAIN_BY_ID.get(id)!;
+    const chain = getChain(id)!;
     for (const tx of h.txs) {
       txs++;
       months.add(new Date(tx.ts * 1000).toISOString().slice(0, 7));

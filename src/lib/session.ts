@@ -1,15 +1,17 @@
 import { useSyncExternalStore, useEffect } from 'react';
-import { CHAIN_BY_ID, CHAINS } from './chains.ts';
-import { cachedWallet, crawlWallet, type CrawlEvent } from './crawl.ts';
-import { isAddress, resolveName, reverseName } from './ens.ts';
+import { getChain, CHAINS } from './chains.ts';
+import { cachedWallet, crawlWallet, eventKey, type CrawlEvent } from './crawl.ts';
+import { resolveName, reverseName } from './ens.ts';
+import { classify, splitInput } from './addresses.ts';
+import { fetchClaimsFor } from './claims.ts';
 import { currentPrices, loadGasPrices, priceOnDay, type GasPriceBook } from './prices.ts';
-import { fetchContractName, fetchTokenTransfers, usableSources } from './sources.ts';
+import { fetchContractName } from './sources.ts';
 import { getEtherscanKey } from './storage.ts';
 import { getJson } from './http.ts';
 import { buildJourney, type Journey } from '../analysis/journey.ts';
-import { AIRDROPS, evaluateAll, type AirdropResult } from '../analysis/airdrops.ts';
+import { AIRDROPS, addressesFor, evaluateAll, type AirdropResult } from '../analysis/airdrops.ts';
 import { KNOWN_METHODS, shortSignature } from '../analysis/methods.ts';
-import type { TokenTransfer, WalletData } from '../analysis/types.ts';
+import type { TokenTransfer, WalletAddress, WalletData } from '../analysis/types.ts';
 import { sampleWallet, sampleClaims } from '../data/sample.ts';
 
 export type Phase = 'resolving' | 'crawling' | 'pricing' | 'airdrops' | 'ready' | 'error';
@@ -18,8 +20,10 @@ export interface Session {
   input: string;
   phase: Phase;
   address?: string;
+  addresses?: WalletAddress[];
   ens?: string;
-  events: Record<number, CrawlEvent>;
+  /** Keyed by eventKey(chainId, address). */
+  events: Record<string, CrawlEvent>;
   data?: WalletData;
   journey?: Journey | null;
   airdrops?: AirdropResult[];
@@ -68,48 +72,62 @@ class SessionStore {
     const input = this.state.input.trim();
     const sample = input === 'sample';
 
-    // 1. Resolve the address.
-    let address: string;
-    if (sample) address = sampleWallet().address;
-    else if (isAddress(input)) address = input.toLowerCase();
+    // 1. Resolve every address in the input (names via ENS).
+    let addresses: WalletAddress[];
+    if (sample) addresses = [{ family: 'evm', address: sampleWallet().address }];
     else {
-      const resolved = await resolveName(input);
-      if (!resolved) throw new Error(`Couldn't resolve “${input}” to an address.`);
-      address = resolved.toLowerCase();
-      this.set({ ens: input.toLowerCase() });
+      const parts = splitInput(input);
+      if (!parts.length) throw new Error('Enter an address.');
+      addresses = [];
+      for (const part of parts) {
+        const c = classify(part);
+        if (!c) throw new Error(`“${part}” isn't an address TrackDrop can read.`);
+        if ('name' in c) {
+          const resolved = await resolveName(c.name);
+          if (!resolved) throw new Error(`Couldn't resolve “${c.name}” to an address.`);
+          addresses.push({ family: 'evm', address: resolved.toLowerCase(), label: c.name });
+        } else addresses.push(c);
+      }
+      addresses = addresses.filter((a, i) => addresses.findIndex((b) => b.address === a.address) === i);
     }
-    this.set({ address, phase: 'crawling', sample });
-    if (!sample && !this.state.ens) reverseName(address).then((ens) => ens && this.set({ ens }));
+    const primary = addresses[0];
+    this.set({ address: primary.address, addresses, ens: primary.label, phase: 'crawling', sample });
+    const firstEvm = addresses.find((a) => a.family === 'evm');
+    if (!sample && firstEvm && !firstEvm.label) reverseName(firstEvm.address).then((ens) => ens && this.set({ ens }));
 
-    // 2. Crawl every chain (or reuse a recent crawl).
+    // 2. Crawl every chain for every address (or reuse a recent crawl).
     const apiKey = getEtherscanKey() || undefined;
     let data: WalletData;
     if (sample) data = sampleWallet();
     else {
-      const cached = force ? null : cachedWallet(address);
+      const cacheId = addresses.map((a) => a.address).join(',');
+      const cached = force ? null : cachedWallet(cacheId);
       if (cached) {
         data = cached;
-        const events: Record<number, CrawlEvent> = {};
-        for (const c of cached.chains) events[c.chainId] = { chainId: c.chainId, status: c.status, count: c.txs.length, source: c.source, error: c.error };
+        const events: Record<string, CrawlEvent> = {};
+        for (const c of cached.chains) {
+          const addr = c.address ?? cached.address;
+          events[eventKey(c.chainId, addr)] = { chainId: c.chainId, address: addr, status: c.status, count: c.txs.length || c.aggregate?.total || 0, source: c.source, error: c.error };
+        }
         this.set({ events, fromCache: true });
       } else {
-        data = await crawlWallet(address, {
+        data = await crawlWallet(addresses, cacheId, {
           apiKey,
           signal: this.ctrl.signal,
-          onEvent: (e) => this.set({ events: { ...this.state.events, [e.chainId]: e } }),
+          onEvent: (e) => this.set({ events: { ...this.state.events, [eventKey(e.chainId, e.address)]: e } }),
         });
       }
     }
     this.set({ data, phase: 'pricing' });
 
     // 3. Prices and the journey itself.
-    const gasTokens = [...new Set(data.chains.filter((c) => c.txs.length).map((c) => CHAIN_BY_ID.get(c.chainId)!.gas))];
+    const gasTokens = [...new Set(data.chains.filter((c) => c.txs.length).map((c) => getChain(c.chainId)!.gas))];
     const gas = await loadGasPrices(gasTokens.length ? gasTokens : ['ETH']);
     const journey = buildJourney({ ...data, ens: this.state.ens }, gas);
     this.set({ gas, journey, phase: 'airdrops' });
 
-    // 4. Airdrops: look for claims, then price them.
-    const claims = sample ? sampleClaims() : await this.fetchClaims(address, apiKey);
+    // 4. Airdrops: look for claims on every address that could have received each drop.
+    const claims = sample ? sampleClaims() : await this.fetchClaims(data, apiKey);
     const results = evaluateAll(data, claims);
     await priceAirdrops(results);
     this.set({ airdrops: results, phase: 'ready' });
@@ -118,29 +136,26 @@ class SessionStore {
     if (journey && !sample) this.loadNames(journey);
   }
 
-  async fetchClaims(address: string, apiKey?: string) {
+  async fetchClaims(data: WalletData, apiKey?: string) {
     const out: Record<string, TokenTransfer[] | undefined> = {};
-    await Promise.all(
-      AIRDROPS.map(async (def) => {
-        const chain = CHAIN_BY_ID.get(def.claimChainId);
-        if (!chain) return;
-        // No shortcut on "the wallet sent nothing during the claim window": claims sent by relayers,
-        // smart wallets and claim bots still land in this wallet.
-        for (const source of usableSources(chain, Boolean(apiKey))) {
-          try {
-            out[def.id] = await fetchTokenTransfers(chain, source, address, def.token, { apiKey, signal: this.ctrl.signal });
-            return;
-          } catch {
-            /* try the next source */
-          }
+    const jobs = AIRDROPS.flatMap((def) => addressesFor(def, data).map((address) => ({ def, address })));
+    // A few at a time: Solana and Starknet lookups each take several RPC calls.
+    const queue = [...jobs];
+    const worker = async () => {
+      for (let job = queue.shift(); job; job = queue.shift()) {
+        try {
+          out[`${job.def.id}|${job.address}`] = await fetchClaimsFor(job.def, job.address, { apiKey, signal: this.ctrl.signal });
+        } catch {
+          out[`${job.def.id}|${job.address}`] = undefined;
         }
-      }),
-    );
+      }
+    };
+    await Promise.all(Array.from({ length: 6 }, worker));
     return out;
   }
 
   async loadNames(journey: Journey) {
-    const unknown = journey.topMethods.map((m) => m.method).filter((m) => m !== '0x' && !KNOWN_METHODS[m]);
+    const unknown = journey.topMethods.map((m) => m.method).filter((m) => /^0x[0-9a-f]{8}$/.test(m) && !KNOWN_METHODS[m]);
     if (unknown.length) {
       try {
         const res = await getJson<{ result?: { function?: Record<string, { name: string }[] | null> } }>(
@@ -157,7 +172,7 @@ class SessionStore {
     const names: Record<string, string> = {};
     await Promise.all(
       journey.topContracts.map(async (c) => {
-        const chain = CHAIN_BY_ID.get(c.chainId);
+        const chain = getChain(c.chainId);
         const source = chain?.sources.find((s) => s.v2);
         if (!source) return;
         const name = await fetchContractName(source, c.address, this.ctrl.signal);
@@ -205,8 +220,14 @@ async function binanceSpot(symbol: string): Promise<number | undefined> {
 
 const stores = new Map<string, SessionStore>();
 
+/** Solana addresses are case-sensitive, so the key keeps case; EVM hex is lowercased. */
+const keyOf = (input: string) =>
+  splitInput(input)
+    .map((p) => (/^0x[0-9a-fA-F]+$/.test(p) || p.includes('.') ? p.toLowerCase() : p))
+    .join(',');
+
 function storeFor(input: string): SessionStore {
-  const key = input.trim().toLowerCase();
+  const key = keyOf(input);
   let s = stores.get(key);
   if (!s) {
     s = new SessionStore(key);
@@ -222,7 +243,7 @@ export function useSession(input: string): Session {
 }
 
 export function refreshSession(input: string) {
-  const key = input.trim().toLowerCase();
+  const key = keyOf(input);
   stores.get(key)?.ctrl.abort();
   stores.delete(key);
   const s = storeFor(key);

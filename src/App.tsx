@@ -9,7 +9,7 @@ export default function App() {
   const route = useRoute();
   switch (route.name) {
     case 'wallet':
-      return <Wallet key={route.input.toLowerCase()} input={route.input} autoplay={route.story} />;
+      return <Wallet key={route.input} input={route.input} autoplay={route.story} />;
     case 'hunt':
       return (
         <Layout active="hunt">
