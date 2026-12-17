@@ -57,7 +57,7 @@ const rs = (chainId: number): Source => ({
 });
 
 export const CHAINS: Chain[] = [
-  { id: 1, family: 'evm', name: 'Ethereum', short: 'ETH', gas: 'ETH', explorer: 'https://etherscan.io', sources: [bs('eth.blockscout.com'), es] },
+  { id: 1, family: 'evm', name: 'Ethereum', short: 'ETH', gas: 'ETH', explorer: 'https://etherscan.io', sources: [bs('eth.blockscout.com'), rs(1), es] },
   { id: 42161, family: 'evm', name: 'Arbitrum', short: 'ARB', gas: 'ETH', explorer: 'https://arbiscan.io', sources: [bs('arbitrum.blockscout.com'), es] },
   { id: 10, family: 'evm', name: 'Optimism', short: 'OP', gas: 'ETH', explorer: 'https://optimistic.etherscan.io', sources: [bs('explorer.optimism.io'), es] },
   { id: 8453, family: 'evm', name: 'Base', short: 'BASE', gas: 'ETH', explorer: 'https://basescan.org', sources: [bs('base.blockscout.com'), es] },

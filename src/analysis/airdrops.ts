@@ -154,10 +154,17 @@ export function evaluateAirdrop(def: AirdropDef, data: WalletData, claims?: Toke
       return (Boolean(own) || (def.family ?? 'evm') === 'solana') && c.ts <= claimStart + 60 * DAY && !anyDistributors;
     })
     .sort((a, b) => a.ts - b.ts);
+  // Claim-and-stake or holding-contract claims: the wallet's own call is the only trace.
+  let callClaim: TokenTransfer | undefined;
+  if (!matches.length && def.callClaims?.length) {
+    const set = new Set(def.callClaims.map(norm));
+    const t = (history(data, def.claimChainId)?.txs ?? []).find((x) => set.has(x.to) && !x.failed && x.ts >= claimStart - DAY && x.ts <= claimEnd);
+    if (t) callClaim = { hash: t.hash, ts: t.ts, from: 'call', to: me, token: def.token, symbol: def.ticker, amount: 0 };
+  }
   // Some drops paid out in several tranches (phases, waves): add them up.
   const claim: TokenTransfer | undefined = matches.length
     ? { ...matches[0], amount: matches.reduce((sum, c) => sum + c.amount, 0) }
-    : undefined;
+    : callClaim;
   const claimParts = matches.length > 1 ? matches : undefined;
 
   if (!claim && unclaimed) {
@@ -175,7 +182,9 @@ export function evaluateAirdrop(def: AirdropDef, data: WalletData, claims?: Toke
         def,
         status: 'claimed',
         detail: !claim.amount
-          ? `Received ${def.ticker} at genesis; the amount isn't public onchain.`
+          ? claim.from === 'call'
+            ? `Claimed ${def.ticker} (sent to a staking or holding contract, so the amount isn't visible here).`
+            : `Received ${def.ticker} at genesis; the amount isn't public onchain.`
           : def.detector === 'hl-ledger'
             ? `Received ${def.ticker} at genesis on ${new Date(claim.ts * 1000).toISOString().slice(0, 10)}.`
             : `Claimed ${def.ticker}.`,

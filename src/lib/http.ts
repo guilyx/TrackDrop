@@ -7,6 +7,7 @@ const lastHit = new Map<string, number>();
 const queues = new Map<string, Promise<void>>();
 
 const MIN_GAP_MS: Record<string, number> = {
+  'eth.blockscout.com': 220,
   'api.etherscan.io': 260,
   'api.routescan.io': 450,
   'scrollscan.com': 5200,
@@ -69,7 +70,8 @@ export async function getJson<T = unknown>(url: string, opts: GetOptions = {}): 
       if (signal?.aborted) throw err;
       const status = err instanceof HttpError ? err.status : 0;
       if (status >= 400 && status < 500 && status !== 429) break;
-      await sleep(800 * 2 ** attempt + Math.random() * 300);
+      // Rate limited: back off harder.
+      await sleep((status === 429 ? 2500 : 800) * 2 ** attempt + Math.random() * 300);
     } finally {
       clearTimeout(timer);
       signal?.removeEventListener('abort', onAbort);

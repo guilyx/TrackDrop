@@ -139,7 +139,13 @@ class SessionStore {
 
   async fetchClaims(data: WalletData, apiKey?: string) {
     const out: Record<string, TokenTransfer[] | undefined> = {};
-    const jobs = AIRDROPS.flatMap((def) => addressesFor(def, data).map((address) => ({ def, address })));
+    const jobs: { def: (typeof AIRDROPS)[number]; address: string }[] = [];
+    for (const def of AIRDROPS)
+      for (const address of addressesFor(def, data)) {
+        // Nothing to look up: the wallet wasn't around on any chain this drop involves.
+        if (mightHaveClaimed(def, address, data)) jobs.push({ def, address });
+        else out[`${def.id}|${address}`] = [];
+      }
     // A few at a time: Solana and Starknet lookups each take several RPC calls.
     const queue = [...jobs];
     const worker = async () => {
@@ -182,6 +188,27 @@ class SessionStore {
     );
     this.set({ contractNames: { ...this.state.contractNames, ...names } });
   }
+}
+
+/**
+ * EVM drops only: skip the lookup when the wallet had no activity at all, sent or received, on any
+ * chain the drop involves before its claim window closed. Saves most requests for younger wallets.
+ */
+function mightHaveClaimed(def: (typeof AIRDROPS)[number], address: string, data: WalletData): boolean {
+  if ((def.family ?? 'evm') !== 'evm') return true;
+  const end = def.claimEnd ? Date.parse(def.claimEnd) / 1000 : Date.parse(def.claimStart) / 1000 + 400 * 86400;
+  const chains = [def.chainId, def.claimChainId, ...(def.extraClaims ?? []).map((x) => x.chainId)].map(String);
+  let unknown = false;
+  for (const id of chains) {
+    const h = data.chains.find((c) => String(c.chainId) === id && c.address === address.toLowerCase());
+    if (!h || h.status !== 'done') {
+      unknown = true;
+      continue;
+    }
+    if ((h.txs[0]?.ts ?? Infinity) <= end || (h.firstReceivedTs ?? Infinity) <= end) return true;
+  }
+  // If a chain couldn't be read, look anyway.
+  return unknown;
 }
 
 async function priceAirdrops(results: AirdropResult[]) {

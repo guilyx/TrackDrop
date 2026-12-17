@@ -3,7 +3,7 @@
  * Each returns TokenTransfer records into `address`; the evaluator decides which count.
  */
 import { getChain, type Chain } from './chains.ts';
-import { fetchTokenTransfers, usableSources } from './sources.ts';
+import { fetchAllTokenTransfers, fetchTokenTransfers, usableSources } from './sources.ts';
 import { claimStatusAddress, claimStatusAmount, distributorAddress, firstReceipt, getAccounts, TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from './solana.ts';
 import { getEvents, blockTimestamp } from './starknet.ts';
 import { fetchHyperliquidLedger } from './hyperliquid.ts';
@@ -17,7 +17,34 @@ const window = (def: AirdropDef) => {
   return { from, to };
 };
 
+/** One full token-transfer list per (chain, address), shared by every drop on that chain. */
+const allTransfers = new Map<string, Promise<{ rows: TokenTransfer[]; capped: boolean } | undefined>>();
+
+function transfersFor(chain: Chain, address: string, apiKey?: string, signal?: AbortSignal) {
+  const key = `${chain.id}|${address.toLowerCase()}`;
+  let p = allTransfers.get(key);
+  if (!p) {
+    p = (async () => {
+      for (const source of usableSources(chain, Boolean(apiKey))) {
+        try {
+          return await fetchAllTokenTransfers(chain, source, address, { apiKey, signal });
+        } catch {
+          /* next source */
+        }
+      }
+      return undefined;
+    })();
+    allTransfers.set(key, p);
+  }
+  return p;
+}
+
 async function evmTransfers(chain: Chain, address: string, token: string, apiKey?: string, signal?: AbortSignal): Promise<TokenTransfer[] | undefined> {
+  const all = await transfersFor(chain, address, apiKey, signal);
+  // The explorer failed (often rate limiting): don't multiply requests with per-token retries.
+  if (!all) return undefined;
+  if (!all.capped) return all.rows.filter((r) => r.token === token.toLowerCase());
+  // Spam-heavy wallets exceed the cap; then ask for this token specifically.
   for (const source of usableSources(chain, Boolean(apiKey))) {
     try {
       return await fetchTokenTransfers(chain, source, address, token, { apiKey, signal });

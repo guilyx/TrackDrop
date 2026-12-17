@@ -208,6 +208,34 @@ export async function fetchTokenTransfers(
   }));
 }
 
+/** Every ERC-20 transfer in or out of `address`, oldest first, capped at `cap` rows. */
+export async function fetchAllTokenTransfers(
+  chain: Chain,
+  source: Source,
+  address: string,
+  opts: { apiKey?: string; signal?: AbortSignal; cap?: number } = {},
+): Promise<{ rows: TokenTransfer[]; capped: boolean }> {
+  const cap = opts.cap ?? 10_000;
+  const out: TokenTransfer[] = [];
+  for (let page = 1; page * 1000 <= cap; page++) {
+    const url = endpoint(chain, source, { module: 'account', action: 'tokentx', address, page: String(page), offset: '1000', sort: 'asc' }, opts.apiKey);
+    const rows = await esCall<RawTokenTx>(url, opts.signal);
+    out.push(
+      ...rows.map((r) => ({
+        hash: r.hash,
+        ts: Number(r.timeStamp),
+        from: r.from.toLowerCase(),
+        to: r.to.toLowerCase(),
+        token: r.contractAddress.toLowerCase(),
+        symbol: r.tokenSymbol,
+        amount: wei(r.value, Number(r.tokenDecimal) || 18),
+      })),
+    );
+    if (rows.length < 1000) return { rows: out, capped: false };
+  }
+  return { rows: out, capped: true };
+}
+
 /** Contract name from Blockscout, e.g. "UniversalRouter". Null when unknown or unverified. */
 export async function fetchContractName(source: Source, address: string, signal?: AbortSignal): Promise<string | null> {
   if (!source.v2) return null;

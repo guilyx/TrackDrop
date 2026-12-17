@@ -498,7 +498,13 @@ function Missed({ results }: { results: AirdropResult[] }) {
   const order: Record<string, number> = { eligible: 0, late: 1, close: 2 };
   const missed = results
     .filter((r) => r.status === 'eligible' || r.status === 'late' || r.status === 'close')
-    .sort((a, b) => order[a.status] - order[b.status] || (a.daysLate ?? 0) - (b.daysLate ?? 0))
+    .sort(
+      (a, b) =>
+        order[a.status] - order[b.status] ||
+        Number(Boolean(a.notUsed)) - Number(Boolean(b.notUsed)) ||
+        (a.daysLate ?? 0) - (b.daysLate ?? 0) ||
+        (b.claimUsd ?? 0) - (a.claimUsd ?? 0),
+    )
     .slice(0, 6);
   const tag = (r: AirdropResult) =>
     r.status === 'eligible'

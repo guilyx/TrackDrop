@@ -208,3 +208,15 @@ describe('mints that need a prior claim call (ZRO-style OFT tokens)', () => {
     expect(claimed.status).toBe('claimed');
   });
 });
+
+describe('claims seen only as a call (claim-and-stake, holding contracts)', () => {
+  it('counts a successful call to the claim contract when no token reached the wallet', () => {
+    const claimer = '0x00000000000000000000000000000000000000c2';
+    const d: AirdropDef = { ...def, rule: { kind: 'claim-only' }, callClaims: [claimer] };
+    const r = evaluateAirdrop(d, wallet({ 10: [tx('2022-06-02T10:00:00Z', { to: claimer })] }), []);
+    expect(r.status).toBe('claimed');
+    expect(r.claim?.amount).toBe(0);
+    const failed = evaluateAirdrop(d, wallet({ 10: [tx('2022-06-02T10:00:00Z', { to: claimer, failed: true })] }), []);
+    expect(failed.status).toBe('absent');
+  });
+});
