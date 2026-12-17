@@ -35,9 +35,11 @@ export default function AirdropTable({ results, showAbsent = false }: { results:
         (b.claimUsd ?? 0) - (a.claimUsd ?? 0) ||
         Date.parse(b.def.snapshot) - Date.parse(a.def.snapshot),
     );
-  const rows = sorted.filter((r) => r.status !== 'unknown');
+  const rows = sorted.filter((r) => r.status !== 'unknown' && !r.notUsed);
+  const notUsed = sorted.filter((r) => r.notUsed);
   const unknown = sorted.filter((r) => r.status === 'unknown');
-  if (!rows.length && !unknown.length) return <p className="text-[15px] text-mist">None of the drops we track overlap with this wallet's history.</p>;
+  if (!rows.length && !unknown.length && !notUsed.length)
+    return <p className="text-[15px] text-mist">None of the drops we track overlap with this wallet's history.</p>;
   return (
     <div>
       {rows.length > 0 ? (
@@ -47,23 +49,39 @@ export default function AirdropTable({ results, showAbsent = false }: { results:
           ))}
         </div>
       ) : (
-        <p className="text-[15px] text-mist">None of the drops we could check overlap with this wallet's history.</p>
+        <p className="text-[15px] text-mist">No claims or near-misses among the drops we could check.</p>
       )}
-      {unknown.length > 0 && (
-        <details className="group mt-4">
-          <summary className="cursor-pointer list-none text-[14px] text-mist transition-colors hover:text-bone">
-            <span className="mr-2 font-mono text-fog group-open:hidden">+</span>
-            <span className="mr-2 hidden font-mono text-fog group-open:inline">−</span>
-            {unknown.length} couldn't be checked from here
-          </summary>
-          <div className="mt-2 divide-y divide-ink-800 border-y border-ink-800">
-            {unknown.map((r) => (
-              <Row key={r.def.id} r={r} />
-            ))}
-          </div>
-        </details>
-      )}
+      <Group label={`${notUsed.length} drop${notUsed.length === 1 ? '' : 's'} for protocols this wallet never used`} rows={notUsed} compact />
+      <Group label={`${unknown.length} couldn't be checked from here`} rows={unknown} />
     </div>
+  );
+}
+
+function Group({ label, rows, compact }: { label: string; rows: AirdropResult[]; compact?: boolean }) {
+  if (!rows.length) return null;
+  return (
+    <details className="group mt-4">
+      <summary className="cursor-pointer list-none text-[14px] text-mist transition-colors hover:text-bone">
+        <span className="mr-2 font-mono text-fog group-open:hidden">+</span>
+        <span className="mr-2 hidden font-mono text-fog group-open:inline">−</span>
+        {label}
+      </summary>
+      {compact ? (
+        <p className="mt-3 flex flex-wrap gap-2">
+          {rows.map((r) => (
+            <span key={r.def.id} className="rounded-full border border-ink-700 px-2.5 py-1 text-[13px] text-mist" title={r.detail}>
+              {r.def.ticker} <span className="text-fog">{r.def.project}</span>
+            </span>
+          ))}
+        </p>
+      ) : (
+        <div className="mt-2 divide-y divide-ink-800 border-y border-ink-800">
+          {rows.map((r) => (
+            <Row key={r.def.id} r={r} />
+          ))}
+        </div>
+      )}
+    </details>
   );
 }
 

@@ -128,7 +128,7 @@ class SessionStore {
     this.set({ gas, journey, phase: 'airdrops' });
 
     // 4. Airdrops: look for claims on every address that could have received each drop.
-    const claims = sample ? sampleClaims() : await this.fetchClaims(data, apiKey);
+    const claims = sample ? sampleClaimsFor(data) : await this.fetchClaims(data, apiKey);
     const results = evaluateAll(data, claims);
     await priceAirdrops(results);
     this.set({ airdrops: results, phase: 'ready' });
@@ -209,6 +209,13 @@ function mightHaveClaimed(def: (typeof AIRDROPS)[number], address: string, data:
   }
   // If a chain couldn't be read, look anyway.
   return unknown;
+}
+
+/** Sample mode: the made-up claims, and "nothing found" for every other drop. */
+function sampleClaimsFor(data: WalletData): Record<string, TokenTransfer[] | undefined> {
+  const out: Record<string, TokenTransfer[] | undefined> = {};
+  for (const def of AIRDROPS) for (const a of addressesFor(def, data)) out[`${def.id}|${a}`] = [];
+  return { ...out, ...sampleClaims() };
 }
 
 async function priceAirdrops(results: AirdropResult[]) {
