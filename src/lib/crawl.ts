@@ -64,10 +64,10 @@ export async function crawlChain(chain: Chain, address: string, opts: Opts): Pro
         return { ...base, status: 'done', txs, received: 0, capped, genesisTs: HYPERLIQUID_GENESIS_TS, source: 'api.hyperliquid.xyz' };
       }
       case 'solana': {
-        emit('loading', 0, { source: 'publicnode' });
+        emit('loading', 0, { source: 'solana rpc' });
         const { txs, capped } = await fetchSolanaHistory(address, { signal: opts.signal, onPage: (n) => emit('loading', n) });
-        emit('done', txs.length, { source: 'publicnode' });
-        return { ...base, status: 'done', txs, received: 0, capped, estimatedFees: true, genesisTs: SOLANA_GENESIS_TS, source: 'publicnode' };
+        emit('done', txs.length, { source: 'solana rpc' });
+        return { ...base, status: 'done', txs, received: 0, capped, estimatedFees: true, genesisTs: SOLANA_GENESIS_TS, source: 'solana rpc' };
       }
       case 'starknet': {
         emit('loading', 0, { source: 'publicnode' });

@@ -4,11 +4,11 @@
  */
 import { getChain, type Chain } from './chains.ts';
 import { fetchTokenTransfers, usableSources } from './sources.ts';
-import { firstReceipt, TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from './solana.ts';
+import { claimStatusAddress, claimStatusAmount, distributorAddress, firstReceipt, getAccounts, TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from './solana.ts';
 import { getEvents, blockTimestamp } from './starknet.ts';
 import { fetchHyperliquidLedger } from './hyperliquid.ts';
 import type { AirdropDef } from '../data/airdrops.ts';
-import type { TokenTransfer } from '../analysis/types.ts';
+import { ELIGIBLE_UNCLAIMED, type TokenTransfer } from '../analysis/types.ts';
 
 const DAY = 86400;
 const window = (def: AirdropDef) => {
@@ -39,6 +39,7 @@ export async function fetchClaimsFor(def: AirdropDef, address: string, opts: { a
   if (def.detector === 'starknet-index') return strkIndexLookup(def, address);
   if (def.detector === 'cosmos-genesis') return cosmosGenesis(def, address, opts.signal);
   if (def.detector === 'neutron') return neutronClaim(def, address, opts.signal);
+  if (def.detector === 'solana-claimstatus') return solanaClaimStatus(def, address, opts.signal);
 
   if (family === 'evm') {
     const targets = [{ chainId: def.claimChainId, token: def.token }, ...(def.extraClaims ?? [])];
@@ -54,7 +55,9 @@ export async function fetchClaimsFor(def: AirdropDef, address: string, opts: { a
 
   if (family === 'solana') {
     const program = def.tokenProgram === 'token2022' ? TOKEN_2022_PROGRAM : TOKEN_PROGRAM;
-    const receipt = await firstReceipt(address, def.token, { from, to }, { tokenProgram: program, signal: opts.signal });
+    // Needs a node with full history; without one this throws and the drop reads "can't check".
+    const receipt = await firstReceipt(address, def.token, { from, to }, { tokenProgram: program, signal: opts.signal }).catch(() => undefined);
+    if (receipt === undefined) return undefined;
     if (!receipt) return [];
     const known = new Set(def.distributors ?? []);
     const via = receipt.accounts.find((a) => known.has(a));
@@ -199,6 +202,44 @@ async function neutronClaim(def: AirdropDef, address: string, signal?: AbortSign
       if (a.ok) amount = Number(((await a.json()) as { data?: { allocated_amount?: string } }).data?.allocated_amount ?? 0) / 1e6;
     }
     return [{ hash: '', ts: Date.parse(def.claimStart) / 1000, from: 'airdrop', to: address, token: def.token, symbol: def.ticker, amount }];
+  } catch {
+    return undefined;
+  }
+}
+
+/* ---------- Solana merkle distributors ---------- */
+
+
+async function solanaClaimStatus(def: AirdropDef, wallet: string, signal?: AbortSignal): Promise<TokenTransfer[] | undefined> {
+  const cfg = def.solana;
+  if (!cfg) return undefined;
+  const ts = Date.parse(def.claimStart) / 1000;
+  const transfer = (amount: number, from = 'distributor'): TokenTransfer => ({ hash: '', ts, from, to: wallet, token: def.token, symbol: def.ticker, amount });
+  try {
+    // With Jupiter's proof API we learn the exact tree and the eligible amount.
+    if (cfg.proofApi) {
+      const res = await fetch(`https://worker.jup.ag/jup-claim-proof/${def.token}/${wallet}`, { signal });
+      if (res.ok) {
+        const text = await res.text();
+        if (!text.trim()) return [];
+        const user = JSON.parse(text) as { merkle_tree?: string; amount?: number };
+        if (user.merkle_tree) {
+          const [status] = await getAccounts([await claimStatusAddress(cfg.program, wallet, user.merkle_tree)], signal);
+          const eligible = (user.amount ?? 0) / 10 ** cfg.decimals;
+          if (status) return [transfer(claimStatusAmount(status, cfg.decimals) || eligible)];
+          return [transfer(eligible, ELIGIBLE_UNCLAIMED)];
+        }
+      }
+    }
+    // Otherwise check the wallet's ClaimStatus under every known distributor.
+    const distributors = [...(cfg.distributors ?? [])];
+    if (cfg.versions) {
+      for (let v = cfg.versions[0]; v <= cfg.versions[1]; v++) distributors.push(await distributorAddress(cfg.program, def.token, v, cfg.base));
+    }
+    const statusKeys = await Promise.all(distributors.map((d) => claimStatusAddress(cfg.program, wallet, d)));
+    const accounts = await getAccounts(statusKeys, signal);
+    const total = accounts.reduce((sum, a) => sum + (a ? claimStatusAmount(a, cfg.decimals) : 0), 0);
+    return accounts.some(Boolean) ? [transfer(total)] : [];
   } catch {
     return undefined;
   }

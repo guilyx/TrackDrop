@@ -1,4 +1,4 @@
-import type { ChainHistory, TokenTransfer, Tx, WalletData } from './types.ts';
+import { ELIGIBLE_UNCLAIMED, type ChainHistory, type TokenTransfer, type Tx, type WalletData } from './types.ts';
 import type { ChainId } from '../lib/chains.ts';
 import { convertBech32, evmToBech32 } from '../lib/addresses.ts';
 import { AIRDROPS, type AirdropDef, type Rule } from '../data/airdrops.ts';
@@ -126,7 +126,10 @@ export function evaluateAirdrop(def: AirdropDef, data: WalletData, claims?: Toke
   const norm = (a: string) => ((def.family ?? 'evm') === 'solana' ? a : a.toLowerCase());
   const distributors = new Set([...(def.distributors ?? []), ...(def.extraClaims ?? []).flatMap((x) => x.distributors ?? [])].map(norm));
   const mintChains = def.mintOnClaim || def.extraClaims?.some((x) => x.mintOnClaim);
+  // A detector can report "eligible, never claimed" (e.g. Jupiter's proof API with no ClaimStatus).
+  const unclaimed = claims?.find((c) => c.from === ELIGIBLE_UNCLAIMED);
   const matches = (claims ?? [])
+    .filter((c) => c.from !== ELIGIBLE_UNCLAIMED)
     .filter((c) => c.to === me && c.ts >= claimStart - DAY && c.ts <= claimEnd)
     .filter((c) => {
       // Tokens sent by a known claim contract or treasury count, whoever sent the transaction:
@@ -135,8 +138,9 @@ export function evaluateAirdrop(def: AirdropDef, data: WalletData, claims?: Toke
       if (mintChains && c.from === ZERO) return true;
       const own = claimChainTxs.get(c.hash);
       if (own && distributors.has(own.to)) return true;
-      // Without a known distributor, accept a transfer the wallet itself triggered early in the window.
-      return Boolean(own) && c.ts <= claimStart + 45 * DAY && !distributors.size;
+      // Without a known distributor, accept an arrival early in the window: one the wallet triggered
+      // itself, or on Solana (where the token account history is all we have).
+      return (Boolean(own) || (def.family ?? 'evm') === 'solana') && c.ts <= claimStart + 60 * DAY && !distributors.size;
     })
     .sort((a, b) => a.ts - b.ts);
   // Some drops paid out in several tranches (phases, waves): add them up.
@@ -144,6 +148,15 @@ export function evaluateAirdrop(def: AirdropDef, data: WalletData, claims?: Toke
     ? { ...matches[0], amount: matches.reduce((sum, c) => sum + c.amount, 0) }
     : undefined;
   const claimParts = matches.length > 1 ? matches : undefined;
+
+  if (!claim && unclaimed) {
+    return {
+      def,
+      status: 'eligible',
+      detail: `Eligible for ${unclaimed.amount.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${def.ticker}, never claimed.`,
+      estAmount: unclaimed.amount,
+    };
+  }
 
   if (def.rule.kind === 'claim-only') {
     if (claim)

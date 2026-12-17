@@ -79,3 +79,6 @@ export interface WalletData {
   chains: ChainHistory[];
   sample?: boolean;
 }
+
+/** A pseudo-transfer `from` meaning "eligible for this amount but never claimed". */
+export const ELIGIBLE_UNCLAIMED = 'eligible:unclaimed';
