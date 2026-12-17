@@ -458,7 +458,7 @@ function ArchetypeSlide({ j }: { j: Journey }) {
 }
 
 function Caught({ results }: { results: AirdropResult[] }) {
-  const claimed = results.filter((r) => r.status === 'claimed');
+  const claimed = results.filter((r) => r.status === 'claimed').sort((a, b) => (b.claimUsd ?? 0) - (a.claimUsd ?? 0));
   const totalAtClaim = claimed.reduce((s, r) => s + (r.claimUsd ?? 0), 0);
   const totalToday = claimed.reduce((s, r) => s + (r.todayUsd ?? 0), 0);
   return (
@@ -479,7 +479,7 @@ function Caught({ results }: { results: AirdropResult[] }) {
           <span className="text-right">At claim</span>
           <span className="text-right">Today</span>
         </div>
-        {claimed.slice(0, 6).map((r, i) => (
+        {claimed.slice(0, 7).map((r, i) => (
           <div key={r.def.id} className="grid animate-rise grid-cols-[1fr_auto_auto] items-baseline gap-x-5 border-t border-bone/10 py-3" style={{ animationDelay: `${150 + i * 70}ms` }}>
             <span>
               <span className="text-[16px]">{r.def.ticker}</span>

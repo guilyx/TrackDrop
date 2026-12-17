@@ -27,39 +27,72 @@ export function StatusBadge({ status, weak, notUsed }: { status: AirdropStatus; 
 const ORDER: AirdropStatus[] = ['claimed', 'eligible', 'close', 'late', 'unknown', 'absent'];
 
 export default function AirdropTable({ results, showAbsent = false }: { results: AirdropResult[]; showAbsent?: boolean }) {
-  const rows = results
+  const sorted = results
     .filter((r) => showAbsent || r.status !== 'absent')
-    .sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status) || Date.parse(b.def.snapshot) - Date.parse(a.def.snapshot));
-  if (!rows.length) return <p className="text-[15px] text-mist">None of the drops we track overlap with this wallet's history.</p>;
+    .sort(
+      (a, b) =>
+        ORDER.indexOf(a.status) - ORDER.indexOf(b.status) ||
+        (b.claimUsd ?? 0) - (a.claimUsd ?? 0) ||
+        Date.parse(b.def.snapshot) - Date.parse(a.def.snapshot),
+    );
+  const rows = sorted.filter((r) => r.status !== 'unknown');
+  const unknown = sorted.filter((r) => r.status === 'unknown');
+  if (!rows.length && !unknown.length) return <p className="text-[15px] text-mist">None of the drops we track overlap with this wallet's history.</p>;
   return (
-    <div className="divide-y divide-ink-800 border-y border-ink-800">
-      {rows.map((r) => (
-        <div key={r.def.id} className="grid gap-x-6 gap-y-2 py-4 sm:grid-cols-[170px_190px_1fr_auto] sm:items-baseline">
-          <div>
-            <span className="text-[17px] font-medium">{r.def.ticker}</span>
-            <span className="ml-2 text-[14px] text-mist">{r.def.project}</span>
-            <p className="mt-0.5 font-mono text-[11px] text-fog">
-              snapshot {dateS(Date.parse(r.def.snapshot) / 1000)} · {getChain(r.def.chainId)?.name}
-            </p>
-          </div>
-          <StatusBadge status={r.status} weak={r.def.strength === 'weak'} notUsed={r.notUsed} />
-          <p className="text-[14px] leading-relaxed text-mist">
-            {r.detail}
-            {r.status === 'eligible' && r.estAmount ? ` Estimated allocation: ${int(r.estAmount)} ${r.def.ticker}.` : ''}
-          </p>
-          <div className="text-left sm:text-right">
-            {r.claim && (
-              <p className="font-mono text-[14px]">{r.claim.amount ? `${tokenAmount(r.claim.amount)} ${r.def.ticker}` : <span className="text-mist">amount not public</span>}</p>
-            )}
-            {r.claimUsd !== undefined && (
-              <p className="font-mono text-[12px] text-mist">
-                {usd(r.claimUsd, { compact: true })} at claim
-                {r.todayUsd !== undefined ? ` · ${usd(r.todayUsd, { compact: true })} now` : ''}
-              </p>
-            )}
-          </div>
+    <div>
+      {rows.length > 0 ? (
+        <div className="divide-y divide-ink-800 border-y border-ink-800">
+          {rows.map((r) => (
+            <Row key={r.def.id} r={r} />
+          ))}
         </div>
-      ))}
+      ) : (
+        <p className="text-[15px] text-mist">None of the drops we could check overlap with this wallet's history.</p>
+      )}
+      {unknown.length > 0 && (
+        <details className="group mt-4">
+          <summary className="cursor-pointer list-none text-[14px] text-mist transition-colors hover:text-bone">
+            <span className="mr-2 font-mono text-fog group-open:hidden">+</span>
+            <span className="mr-2 hidden font-mono text-fog group-open:inline">−</span>
+            {unknown.length} couldn't be checked from here
+          </summary>
+          <div className="mt-2 divide-y divide-ink-800 border-y border-ink-800">
+            {unknown.map((r) => (
+              <Row key={r.def.id} r={r} />
+            ))}
+          </div>
+        </details>
+      )}
+    </div>
+  );
+}
+
+function Row({ r }: { r: AirdropResult }) {
+  return (
+    <div className="grid gap-x-6 gap-y-2 py-4 sm:grid-cols-[170px_190px_1fr_auto] sm:items-baseline">
+      <div>
+        <span className="text-[17px] font-medium">{r.def.ticker}</span>
+        <span className="ml-2 text-[14px] text-mist">{r.def.project}</span>
+        <p className="mt-0.5 font-mono text-[11px] text-fog">
+          snapshot {dateS(Date.parse(r.def.snapshot) / 1000)} · {getChain(r.def.claimChainId)?.name ?? r.def.claimChainId}
+        </p>
+      </div>
+      <StatusBadge status={r.status} weak={r.def.strength === 'weak'} notUsed={r.notUsed} />
+      <p className="text-[14px] leading-relaxed text-mist">
+        {r.detail}
+        {r.status === 'eligible' && r.estAmount && !r.detail.includes('never claimed') ? ` Estimated allocation: ${int(r.estAmount)} ${r.def.ticker}.` : ''}
+      </p>
+      <div className="text-left sm:text-right">
+        {r.claim && (
+          <p className="font-mono text-[14px]">{r.claim.amount ? `${tokenAmount(r.claim.amount)} ${r.def.ticker}` : <span className="text-mist">amount not public</span>}</p>
+        )}
+        {r.claimUsd !== undefined && (
+          <p className="font-mono text-[12px] text-mist">
+            {usd(r.claimUsd, { compact: true })} {r.claim ? 'at claim' : 'then'}
+            {r.todayUsd !== undefined ? ` · ${usd(r.todayUsd, { compact: true })} now` : ''}
+          </p>
+        )}
+      </div>
     </div>
   );
 }
