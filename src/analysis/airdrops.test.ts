@@ -185,5 +185,7 @@ describe('several wallets in one profile', () => {
     const [r] = evaluateAll(data, claims, [def]);
     expect(r.status).toBe('claimed');
     expect(r.claim?.amount).toBe(800);
+    // Each wallet's part keeps its own amount (they get priced one by one).
+    expect(r.claimParts?.map((c) => c.amount)).toEqual([400, 400]);
   });
 });

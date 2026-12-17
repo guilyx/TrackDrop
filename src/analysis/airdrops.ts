@@ -171,7 +171,15 @@ export function evaluateAirdrop(def: AirdropDef, data: WalletData, claims?: Toke
         claim,
         claimParts,
       };
-    if (claims === undefined) return { def, status: 'unknown', detail: 'Could not check this one right now.' };
+    if (claims === undefined)
+      return {
+        def,
+        status: 'unknown',
+        detail:
+          (def.family ?? 'evm') === 'solana' && !def.detector
+            ? 'Needs a Solana RPC with full history. Add one in settings (top right).'
+            : 'Could not check this one right now.',
+      };
     return { def, status: 'absent', detail: `No claim found. ${def.criteria}` };
   }
 
@@ -284,8 +292,10 @@ export function evaluateAll(data: WalletData, claims: Record<string, TokenTransf
     // Two wallets that both claimed: add them up.
     const claimed = results.filter((r) => r.status === 'claimed' && r.claim);
     if (claimed.length > 1) {
-      best.claim = { ...claimed[0].claim!, amount: claimed.reduce((s, r) => s + r.claim!.amount, 0) };
-      best.claimParts = claimed.flatMap((r) => r.claimParts ?? [r.claim!]);
+      // Collect the parts before overwriting best.claim (best is one of `claimed`).
+      const parts = claimed.flatMap((r) => r.claimParts ?? [r.claim!]);
+      best.claim = { ...claimed[0].claim!, amount: parts.reduce((s, c) => s + c.amount, 0) };
+      best.claimParts = parts;
       best.detail = `Claimed by ${claimed.length} of your wallets.`;
     }
     out.push(best);
