@@ -1,3 +1,5 @@
+import type { ChainId, Family } from '../lib/chains.ts';
+
 /** A transaction trimmed down to what the analysis needs. Addresses are lowercase. */
 export interface Tx {
   hash: string;
@@ -17,6 +19,8 @@ export interface Tx {
 }
 
 export interface TokenTransfer {
+  /** Chain the transfer happened on, when a drop could be claimed on several. */
+  chainId?: ChainId;
   hash: string;
   ts: number;
   from: string;
@@ -26,10 +30,22 @@ export interface TokenTransfer {
   amount: number;
 }
 
+
 export type ChainStatus = 'queued' | 'loading' | 'done' | 'error' | 'skipped';
 
+/** For chains where only counts are available (Cosmos state, Starknet nonce sampling). */
+export interface Aggregate {
+  total: number;
+  /** Transactions per calendar month (UTC), keyed YYYY-MM, when known. */
+  monthly?: Record<string, number>;
+  firstTs?: number;
+  lastTs?: number;
+}
+
 export interface ChainHistory {
-  chainId: number;
+  chainId: ChainId;
+  /** The address used on this chain (Cosmos addresses differ per chain). */
+  address?: string;
   status: ChainStatus;
   /** Transactions sent by the wallet, oldest first. */
   txs: Tx[];
@@ -44,12 +60,27 @@ export interface ChainHistory {
   capped?: boolean;
   source?: string;
   error?: string;
+  aggregate?: Aggregate;
+  /** Fees were estimated from a sample of transactions (Solana). */
+  estimatedFees?: boolean;
+}
+
+export interface WalletAddress {
+  family: Family;
+  address: string;
+  /** The name the visitor typed, for ENS inputs. */
+  label?: string;
 }
 
 export interface WalletData {
+  /** Primary address (the first one given), lowercase for EVM. */
   address: string;
+  addresses?: WalletAddress[];
   ens?: string;
   fetchedAt: number;
   chains: ChainHistory[];
   sample?: boolean;
 }
+
+/** A pseudo-transfer `from` meaning "eligible for this amount but never claimed". */
+export const ELIGIBLE_UNCLAIMED = 'eligible:unclaimed';

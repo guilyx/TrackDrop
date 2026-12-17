@@ -44,3 +44,23 @@ export const setEtherscanKey = (key: string) => {
     /* ignore */
   }
 };
+
+const SOLANA_RPC_SETTING = 'trackdrop:solana-rpc';
+
+/** Optional Solana RPC URL with full history (e.g. a free Helius endpoint). */
+export const getSolanaRpc = () => {
+  try {
+    return localStorage.getItem(SOLANA_RPC_SETTING) ?? '';
+  } catch {
+    return '';
+  }
+};
+
+export const setSolanaRpc = (url: string) => {
+  try {
+    if (url) localStorage.setItem(SOLANA_RPC_SETTING, url.trim());
+    else localStorage.removeItem(SOLANA_RPC_SETTING);
+  } catch {
+    /* ignore */
+  }
+};

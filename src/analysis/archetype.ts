@@ -1,4 +1,4 @@
-import { CHAIN_BY_ID } from '../lib/chains.ts';
+import { getChain } from '../lib/chains.ts';
 import type { Journey } from './journey.ts';
 
 export type ArchetypeId =
@@ -33,7 +33,7 @@ const years = (days: number) => {
  */
 export function pickArchetype(j: Facts): Archetype {
   const top = j.chains[0];
-  const topName = CHAIN_BY_ID.get(top.chainId)?.name ?? 'one chain';
+  const topName = getChain(top.chainId)?.name ?? 'one chain';
   const topShare = top.txs / j.totalTxs;
   const perDay = j.totalTxs / j.activeDays;
   const used = j.chains.length;
@@ -56,8 +56,8 @@ export function pickArchetype(j: Facts): Archetype {
       title: 'Early',
       line:
         earliest.chainAgeDays === 0
-          ? `You were on ${CHAIN_BY_ID.get(earliest.chainId)?.name} the day its first block was produced.`
-          : `You were on ${CHAIN_BY_ID.get(earliest.chainId)?.name} ${earliest.chainAgeDays} day${earliest.chainAgeDays === 1 ? '' : 's'} after its first block.`,
+          ? `You were on ${getChain(earliest.chainId)?.name} the day its first block was produced.`
+          : `You were on ${getChain(earliest.chainId)?.name} ${earliest.chainAgeDays} day${earliest.chainAgeDays === 1 ? '' : 's'} after its first block.`,
     };
 
   if (used >= 8)

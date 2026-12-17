@@ -35,5 +35,8 @@ export const KNOWN_METHODS: Record<string, string> = {
 export const shortSignature = (sig: string) => sig.split('(')[0];
 
 export function methodName(selector: string, lookedUp?: Record<string, string>): string | null {
+  if (!selector) return null;
+  // Cosmos message types ("MsgDelegate") and Hyperliquid fill directions ("Open Long") are already names.
+  if (!selector.startsWith('0x')) return selector.startsWith('Msg') ? selector.slice(3) : selector;
   return KNOWN_METHODS[selector] ?? lookedUp?.[selector] ?? null;
 }

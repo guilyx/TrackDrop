@@ -102,7 +102,9 @@ export default function Story({ session, onClose }: { session: Session; onClose:
           </div>
           <div className="mt-3 flex items-center gap-2 text-[13px] text-mist">
             <Mark size={18} />
-            <span className="font-mono">{session.ens ?? shortAddr(session.address ?? '')}</span>
+            <span className="font-mono">
+              {(session.addresses?.length ?? 0) > 1 ? `${session.addresses!.length} wallets` : session.ens ?? shortAddr(session.address ?? '')}
+            </span>
             {session.sample && <span className="rounded-full border border-ink-600 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider">Sample</span>}
             <span className="ml-auto" />
             <IconButton label={paused ? 'Play' : 'Pause'} onClick={() => setPaused((p) => !p)}>
