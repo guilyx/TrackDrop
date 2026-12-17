@@ -1,108 +1,78 @@
 # TrackDrop
+
 [![build](https://github.com/guilyx/TrackDrop/actions/workflows/build.yml/badge.svg)](https://github.com/guilyx/TrackDrop/actions/workflows/build.yml)
-![vercel](https://vercelbadge.vercel.app/api/guilyx/trackdrop)
-[![codecov](https://codecov.io/gh/guilyx/trackdrop/branch/master/graph/badge.svg)](https://codecov.io/gh/guilyx/trackdrop)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 
-Track your wallet's interactions on chains/protocols that will potentially airdrop their tokens. TrackDrop is a fork from `zkFlow`.
+Your airdrop years, played back.
 
-## Features
+Paste a wallet address or ENS name. TrackDrop reads the wallet's history across 19 EVM chains and gives you three things:
 
-- View number of interactions, volume and gas spent for a given address.
-- View token balances for a specific address.
-- Track time statistics about your interactions (see Arbitrum airdrop criteria).
+- **The replay.** Full-screen cards in the style of Spotify Wrapped: first transaction, top chains, how early you were, gas spent, busiest day, habits, airdrops caught and missed. It ends with an image you can save and share.
+- **The ledger.** The numbers behind the cards: a monthly heatmap, a year-by-year split by chain, a per-chain table and a few records.
+- **Airdrops.** Past drops checked against the wallet, open deadlines, a researched list of what still looks farmable, and an estimator for whether farming something is worth the cost.
 
-## Getting Started
+It's a static site with no backend and no wallet connection. Everything runs in the browser.
 
-To get `TrackDrop` up and running locally on your machine, follow these steps:
+Try it without a wallet: open `#/w/sample/play` for a made-up sample.
 
-### Running the TrackDrop Docker Container
+## How it works
 
-The TrackDrop Docker container allows you to run the application in an isolated environment.
-Follow these steps to build and run the Docker container:
+**Transactions.** The browser calls the Etherscan-style `txlist` endpoint on public explorers: Blockscout instances, zkSync's explorer API, Scrollscan and Routescan. None of them need a key. Linea, Blast, Taiko, Berachain and Monad are only reachable through Etherscan's API. To include them, paste a free Etherscan key in settings. The key stays in local storage and is only sent to `api.etherscan.io`.
 
-### Prerequisites
+Only transactions the wallet sent count toward the stats. Very large wallets are capped at 20,000 transactions per chain.
 
-Before you begin, make sure you have the following software installed on your system:
+**Gas in USD.** Each fee is priced at the gas token's average price for the month it was paid, using Binance's public market data. It is not priced at today's rate.
 
-- Docker: [Install Docker](https://docs.docker.com/get-docker/)
+**How early.** "Arrived at" is your first block on a chain divided by the chain's latest block. It shows how much of the chain's history existed before you showed up, without relying on launch dates.
 
-### Build the Docker Image
+**Airdrop checks.** For each past drop, TrackDrop looks for the token arriving in the wallet during the claim window (`tokentx` on the claim chain). If it finds the token, the drop is marked claimed and valued on the claim day and today. If not, a simplified version of the published criteria is applied to activity before the snapshot. That gives one of four results: qualified but unclaimed, under the bar, arrived late, or not there.
 
-1. Clone the repository:
+These are approximations. Projects rarely publish every rule, and many filtered sybils after the fact.
 
-   ```sh
-   git clone <repository-url>
-   ```
+**Caching.** Results are kept in local storage for an hour.
 
-2. Navigate to the project directory:
+## Development
 
-   ```sh
-   cd TrackDrop
-   ```
+Needs Node 22.12 or newer.
 
-3. Run the following command to build the Docker image using the provided Dockerfile:
+```bash
+npm install
+```
 
-   ```bash
-   docker-compose -f docker/docker-compose.yml build
-   ```
+```bash
+npm run dev
+```
 
-   This command will use the `Dockerfile` located in the `docker` directory to build the Docker image named `trackdrop`.
+Other scripts: `npm run lint`, `npm test`, `npm run build`, `npm run preview`.
 
-### Run the Docker Container
+## Layout
 
-1. After successfully building the Docker image, you can run the Docker container using the following command:
+```
+src/
+  lib/          chains, explorer fetching, prices, ENS, routing, session store
+  analysis/     pure functions: journey stats, archetype, airdrop checks, estimator (+ tests)
+  data/         past airdrops, farmable list, era captions, sample wallet
+  story/        the replay: player, slides, share actions
+  components/   charts, tables, layout
+  pages/        home, wallet, airdrops, about
+```
 
-   ```bash
-   docker-compose -f docker/docker-compose.yml up
-   ```
+## Keeping the data current
 
-2. Once the container is up and running, you can access the TrackDrop application by opening a web browser and navigating to `http://localhost:5173`.
+- **Past airdrops:** `src/data/airdrops.ts`. Each entry has the snapshot date, claim window, token address, claim contract, eligibility rule and a source.
+- **Farmable list:** `src/data/farm.ts`. Bump `REVIEWED` when you update it, and give every entry a source. The list goes stale quickly, so pull requests are welcome.
+- **Chains:** `src/lib/chains.ts`. Add a chain with its explorer API; any Etherscan-compatible endpoint works.
 
-### Stopping and Removing the Container
+## Design notes
 
-When you're done using the TrackDrop application, you can stop and remove the Docker container:
+The palette is oxidised copper: fresh copper and its verdigris patina on a blue-black ink. It's the same metal at two ages, which suits a site about looking back. Brass, slate and plum fill out the chart colours. The chart colours were checked for colour-blind separation and for contrast against the dark surface.
 
-1. Run the following command to stop and remove the Docker container:
-
-   ```bash
-   docker-compose -f docker/docker-compose.yml down
-   ```
-
-### Additional Notes
-
-- If you want to make changes to the application code, you can do so in your local project directory, and the changes will be reflected in the running Docker container.
-- The Docker container exposes the application on port 8080. You can modify the `docker-compose.yml` file to change the port mapping if needed.
-
----
-
-With these instructions, you should be able to build and run the TrackDrop Docker container on your system. If you encounter any issues, refer to the Docker documentation or seek assistance from your development team.
+Type is Instrument Serif for headlines, Geist for text and numbers, and Geist Mono for labels and addresses. All fonts are self-hosted.
 
 ## Disclaimer
 
-I am not a web developer, and have heavily based what I did on `zkFlow`. Credit goes to them for the squeletton and design premises of the web app. 
-
-## Contributing
-
-I come from a different background, I expect to have made a lot of design/architecture mistakes. Never used TS before, with that in mind, **contributions** to `TrackDrop` are not only welcome, they're heavily encouraged! To contribute:
-
-1. Fork the repository.
-2. Create a new branch for your feature or bug fix.
-3. Commit your changes and push to your forked repository.
-4. Create a pull request to the main repository.
+Estimates only, not financial advice. Eligibility checks are approximations of published criteria, and the farmable list is a snapshot of public information on the date shown.
 
 ## License
 
-This project is licensed under the [GPLv3 License](LICENSE).
-
-```
-1. Anyone can copy, modify and distribute this software.
-2. You have to include the license and copyright notice with each and every distribution.
-3. You can use this software privately.
-4. You can use this software for commercial purposes.
-5. If you dare build your business solely from this code, you risk open-sourcing the whole code base.
-6. If you modify it, you have to indicate changes made to the code.
-7. Any modifications of this code base MUST be distributed with the same license, GPLv3.
-8. This software is provided without warranty.
-9. The software author or license can not be held liable for any damages inflicted by the software.
-```
+[GPL-3.0](LICENSE).

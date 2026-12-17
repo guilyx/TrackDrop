@@ -1,13 +1,32 @@
-import HomePage from './pages/HomePage.tsx';
-import AddressPage from './pages/AddressPage.tsx';
+import { useRoute } from './lib/router.ts';
+import Home from './pages/Home.tsx';
+import Wallet from './pages/Wallet.tsx';
+import Hunt from './pages/Hunt.tsx';
+import About from './pages/About.tsx';
+import Layout from './components/Layout.tsx';
 
-
-const App = () => {
-  return (
-    <main className="absolute top-0 left-0 w-full min-h-full bg-gray-100 dark:bg-gray-900">
-      {!window.location.search.includes('?address=') ? <HomePage /> : <AddressPage />}
-    </main>
-  );
-};
-
-export default App;
+export default function App() {
+  const route = useRoute();
+  switch (route.name) {
+    case 'wallet':
+      return <Wallet key={route.input.toLowerCase()} input={route.input} autoplay={route.story} />;
+    case 'hunt':
+      return (
+        <Layout active="hunt">
+          <Hunt input={route.input} />
+        </Layout>
+      );
+    case 'about':
+      return (
+        <Layout active="about">
+          <About />
+        </Layout>
+      );
+    default:
+      return (
+        <Layout active="home">
+          <Home />
+        </Layout>
+      );
+  }
+}

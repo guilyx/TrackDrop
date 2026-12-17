@@ -1,0 +1,266 @@
+@import 'tailwindcss';
+
+/*
+  Palette: oxidised copper.
+  The same metal at two ages: fresh copper (warm accent) and its verdigris patina (cool accent),
+  set on a blue-black ink. Brass, slate and plum fill out the chart slots. Chart slots are
+  validated for colour-vision deficiency against the ink-900 surface.
+*/
+@theme {
+  --color-ink-950: #090f13;
+  --color-ink-900: #0f161a;
+  --color-ink-850: #131b1f;
+  --color-ink-800: #172023;
+  --color-ink-700: #263033;
+  --color-ink-600: #36424a;
+
+  --color-bone: #eee7db;
+  --color-mist: #9aa8a8;
+  --color-fog: #6c7779;
+
+  --color-copper: #db8650;
+  --color-copper-bright: #ee955c;
+  --color-copper-deep: #9a5a32;
+  --color-verdigris: #50af9b;
+  --color-verdigris-deep: #2c6f62;
+  --color-brass: #dbb970;
+  --color-slate: #6694d2;
+  --color-plum: #9674bb;
+  --color-oxblood: #c74c41;
+
+  --font-display: 'Instrument Serif', ui-serif, Georgia, serif;
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --animate-rise: rise 700ms cubic-bezier(0.2, 0.7, 0.1, 1) both;
+  --animate-fade: fade 600ms ease both;
+  --animate-grow-x: grow-x 900ms cubic-bezier(0.2, 0.7, 0.1, 1) both;
+  --animate-grow-y: grow-y 900ms cubic-bezier(0.2, 0.7, 0.1, 1) both;
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(18px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes grow-x {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+  @keyframes grow-y {
+    from {
+      transform: scaleY(0);
+    }
+    to {
+      transform: scaleY(1);
+    }
+  }
+}
+
+@layer base {
+  html {
+    background: var(--color-ink-950);
+    color: var(--color-bone);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    color-scheme: dark;
+  }
+  body {
+    min-height: 100dvh;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--color-copper) 45%, transparent);
+    color: var(--color-bone);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-copper);
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+  input[type='number']::-webkit-inner-spin-button,
+  input[type='number']::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  input[type='number'] {
+    -moz-appearance: textfield;
+  }
+}
+
+@layer components {
+  /* Small uppercase mono label used everywhere above data. */
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 1;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-mist);
+  }
+
+  /* Film grain, drawn once as an SVG noise texture. */
+  .grain::after {
+    content: '';
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    opacity: 0.09;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+
+  .hairline {
+    border-color: var(--color-ink-700);
+  }
+
+  .card {
+    background: var(--color-ink-900);
+    border: 1px solid var(--color-ink-700);
+    border-radius: 12px;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    height: 44px;
+    padding: 0 1.15rem;
+    border-radius: 999px;
+    font-weight: 500;
+    font-size: 15px;
+    transition:
+      background-color 150ms ease,
+      color 150ms ease,
+      border-color 150ms ease,
+      transform 150ms ease;
+    white-space: nowrap;
+  }
+  .btn:active {
+    transform: translateY(1px);
+  }
+  .btn-primary {
+    background: var(--color-copper);
+    color: var(--color-ink-950);
+  }
+  .btn-primary:hover {
+    background: var(--color-copper-bright);
+  }
+  .btn-ghost {
+    border: 1px solid var(--color-ink-600);
+    color: var(--color-bone);
+  }
+  .btn-ghost:hover {
+    border-color: var(--color-mist);
+  }
+  .btn:disabled {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+
+  .link {
+    color: var(--color-bone);
+    text-decoration: underline;
+    text-decoration-color: var(--color-ink-600);
+    text-underline-offset: 3px;
+    transition: text-decoration-color 150ms ease;
+  }
+  .link:hover {
+    text-decoration-color: var(--color-copper);
+  }
+
+  .field {
+    height: 44px;
+    width: 100%;
+    border-radius: 10px;
+    background: var(--color-ink-950);
+    border: 1px solid var(--color-ink-700);
+    padding: 0 0.85rem;
+    font-family: var(--font-mono);
+    font-size: 14px;
+    color: var(--color-bone);
+  }
+  .field:focus {
+    outline: none;
+    border-color: var(--color-copper);
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+@keyframes ring-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Range inputs: thin track, copper thumb. */
+input[type='range'].range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 22px;
+  background: transparent;
+  cursor: pointer;
+}
+input[type='range'].range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--color-copper) var(--fill, 0%), var(--color-ink-700) var(--fill, 0%));
+}
+input[type='range'].range::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--color-ink-700);
+}
+input[type='range'].range::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--color-copper);
+}
+input[type='range'].range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  margin-top: -7px;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--color-bone);
+  border: 3px solid var(--color-copper);
+}
+input[type='range'].range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--color-bone);
+  border: 3px solid var(--color-copper);
+}

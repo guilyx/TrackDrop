@@ -1,0 +1,67 @@
+import { useEffect, useRef, useState } from 'react';
+import { CHAINS } from '../lib/chains.ts';
+import { getEtherscanKey, setEtherscanKey } from '../lib/storage.ts';
+
+export default function Settings({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [key, setKey] = useState(getEtherscanKey);
+
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open]);
+
+  const keyOnly = CHAINS.filter((c) => c.keyOnly).map((c) => c.name);
+
+  return (
+    <dialog
+      ref={ref}
+      onClose={onClose}
+      onClick={(e) => e.target === ref.current && onClose()}
+      className="m-auto w-[min(92vw,520px)] rounded-2xl border border-ink-700 bg-ink-900 p-0 text-bone backdrop:bg-ink-950/80 backdrop:backdrop-blur-sm"
+    >
+      <form
+        method="dialog"
+        className="p-6 sm:p-7"
+        onSubmit={() => {
+          setEtherscanKey(key);
+          onClose();
+        }}
+      >
+        <p className="eyebrow">Settings</p>
+        <h2 className="mt-3 font-display text-3xl">Etherscan API key</h2>
+        <p className="mt-3 text-[15px] leading-relaxed text-mist">
+          Optional. Most chains are read from free public explorers. A free Etherscan key adds{' '}
+          {keyOnly.join(', ')}, and gives a fallback when a public explorer is down.
+        </p>
+        <p className="mt-2 text-[15px] leading-relaxed text-mist">
+          The key stays in this browser's local storage and is only sent to api.etherscan.io.
+        </p>
+        <label className="mt-5 block">
+          <span className="eyebrow">Key</span>
+          <input
+            className="field mt-2"
+            value={key}
+            onChange={(e) => setKey(e.target.value)}
+            placeholder="Paste your key"
+            autoComplete="off"
+            spellCheck={false}
+          />
+        </label>
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          <button type="submit" className="btn btn-primary">
+            Save
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <a className="link ml-auto text-sm text-mist" href="https://etherscan.io/apis" target="_blank" rel="noreferrer">
+            Get a free key
+          </a>
+        </div>
+      </form>
+    </dialog>
+  );
+}
