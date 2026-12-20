@@ -8,7 +8,7 @@ import { hlDayPrice } from './hyperliquid.ts';
 import { currentPrices, loadGasPrices, priceOnDay, type GasPriceBook } from './prices.ts';
 import { fetchContractName } from './sources.ts';
 import { getEtherscanKey } from './storage.ts';
-import { getJson } from './http.ts';
+import { getJson, withTimeout } from './http.ts';
 import { buildJourney, type Journey } from '../analysis/journey.ts';
 import { AIRDROPS, addressesFor, evaluateAll, type AirdropResult } from '../analysis/airdrops.ts';
 import { KNOWN_METHODS, shortSignature } from '../analysis/methods.ts';
@@ -34,6 +34,8 @@ export interface Session {
   error?: string;
   sample?: boolean;
   fromCache?: boolean;
+  /** Airdrop lookups finished so far, for the progress line. */
+  airdropProgress?: { done: number; total: number };
 }
 
 type Listener = () => void;
@@ -43,6 +45,12 @@ class SessionStore {
   listeners = new Set<Listener>();
   started = false;
   ctrl = new AbortController();
+  claimsCtrl?: AbortController;
+
+  /** Stop waiting for airdrop lookups; whatever hasn't answered reads "couldn't check". */
+  skipAirdrops() {
+    this.claimsCtrl?.abort();
+  }
 
   constructor(input: string) {
     this.state = { input, phase: 'resolving', events: {}, methodNames: {}, contractNames: {} };
@@ -146,18 +154,43 @@ class SessionStore {
         if (mightHaveClaimed(def, address, data)) jobs.push({ def, address });
         else out[`${def.id}|${address}`] = [];
       }
-    // A few at a time: Solana and Starknet lookups each take several RPC calls.
+    // A few at a time: Solana and Starknet lookups each take several RPC calls. Each lookup gets
+    // 30 seconds and the whole phase 90: slow or rate-limited explorers must not hold the page.
+    const claimsCtrl = new AbortController();
+    this.claimsCtrl = claimsCtrl;
+    const onAbort = () => claimsCtrl.abort();
+    this.ctrl.signal.addEventListener('abort', onAbort, { once: true });
+    const deadline = setTimeout(() => claimsCtrl.abort(), 90_000);
     const queue = [...jobs];
+    let done = 0;
+    let lastPush = 0;
+    const progress = (force = false) => {
+      if (!force && Date.now() - lastPush < 250) return;
+      lastPush = Date.now();
+      this.set({ airdropProgress: { done, total: jobs.length } });
+    };
+    progress(true);
     const worker = async () => {
       for (let job = queue.shift(); job; job = queue.shift()) {
-        try {
-          out[`${job.def.id}|${job.address}`] = await fetchClaimsFor(job.def, job.address, { apiKey, signal: this.ctrl.signal });
-        } catch {
-          out[`${job.def.id}|${job.address}`] = undefined;
+        const key = `${job.def.id}|${job.address}`;
+        if (claimsCtrl.signal.aborted) {
+          out[key] = undefined;
+          continue;
         }
+        try {
+          out[key] = await fetchClaimsFor(job.def, job.address, { apiKey, signal: withTimeout(claimsCtrl.signal, 30_000) });
+        } catch {
+          out[key] = undefined;
+        }
+        done++;
+        progress();
       }
     };
     await Promise.all(Array.from({ length: 6 }, worker));
+    clearTimeout(deadline);
+    this.ctrl.signal.removeEventListener('abort', onAbort);
+    this.claimsCtrl = undefined;
+    progress(true);
     return out;
   }
 
@@ -277,6 +310,10 @@ export function useSession(input: string): Session {
   const store = storeFor(input);
   useEffect(() => store.start(), [store]);
   return useSyncExternalStore(store.subscribe, store.getSnapshot);
+}
+
+export function skipAirdrops(input: string) {
+  stores.get(keyOf(input))?.skipAirdrops();
 }
 
 export function refreshSession(input: string) {

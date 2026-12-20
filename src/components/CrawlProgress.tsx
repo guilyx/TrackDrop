@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CHAINS, type Chain } from '../lib/chains.ts';
 import { eventKey, plan } from '../lib/crawl.ts';
-import type { Session } from '../lib/session.ts';
+import { skipAirdrops, type Session } from '../lib/session.ts';
 import { int, shortAddr } from '../lib/format.ts';
 import type { CrawlEvent } from '../lib/crawl.ts';
 
@@ -62,6 +62,19 @@ export default function CrawlProgress({ session }: { session: Session }) {
           {finished}/{list.length} · {int(total)} tx · {((now - t0) / 1000).toFixed(0)}s
         </span>
       </div>
+      {session.phase === 'airdrops' && session.airdropProgress && (
+        <div className="mt-6 flex flex-wrap items-center gap-4 rounded-xl border border-ink-700 bg-ink-900/60 px-4 py-3">
+          <span className="text-[14px] text-mist">
+            Checking airdrops{' '}
+            <span className="tabular font-mono text-bone">
+              {session.airdropProgress.done} / {session.airdropProgress.total}
+            </span>
+          </span>
+          <button type="button" className="link ml-auto text-[14px] text-mist" onClick={() => skipAirdrops(session.input)}>
+            Show results now
+          </button>
+        </div>
+      )}
       <ul className="mt-8 grid gap-x-8 sm:grid-cols-2">
         {list.map(({ chain, status, count, source }) => (
           <li key={String(chain.id)} className="flex items-center gap-3 border-b border-ink-800 py-2.5 text-[14px]">

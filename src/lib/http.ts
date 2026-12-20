@@ -79,3 +79,17 @@ export async function getJson<T = unknown>(url: string, opts: GetOptions = {}): 
   }
   throw lastError instanceof Error ? lastError : new Error(String(lastError));
 }
+
+/** A signal that aborts when `parent` does or after `ms`, whichever comes first. */
+export function withTimeout(parent: AbortSignal | undefined, ms: number): AbortSignal {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(new DOMException('Timed out', 'TimeoutError')), ms);
+  const stop = () => {
+    clearTimeout(timer);
+    ctrl.abort(parent?.reason);
+  };
+  if (parent?.aborted) stop();
+  else parent?.addEventListener('abort', stop, { once: true });
+  ctrl.signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
+  return ctrl.signal;
+}

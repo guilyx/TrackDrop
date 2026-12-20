@@ -4,6 +4,7 @@
  */
 import { getChain, type Chain } from './chains.ts';
 import { fetchAllTokenTransfers, fetchTokenTransfers, usableSources } from './sources.ts';
+import { withTimeout } from './http.ts';
 import { claimStatusAddress, claimStatusAmount, distributorAddress, firstReceipt, getAccounts, TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from './solana.ts';
 import { getEvents, blockTimestamp } from './starknet.ts';
 import { fetchHyperliquidLedger } from './hyperliquid.ts';
@@ -145,7 +146,7 @@ let amountsPromise: Promise<number[] | null> | undefined;
 function loadBin(path: string): Promise<Uint8Array | null> {
   let p = binCache.get(path);
   if (!p) {
-    p = fetch(`${STRK_BASE}/${path}`)
+    p = fetch(`${STRK_BASE}/${path}`, { signal: AbortSignal.timeout?.(20_000) })
       .then(async (r) => (r.ok ? new Uint8Array(await r.arrayBuffer()) : null))
       .catch(() => null);
     binCache.set(path, p);
@@ -154,7 +155,7 @@ function loadBin(path: string): Promise<Uint8Array | null> {
 }
 
 const loadAmounts = () =>
-  (amountsPromise ??= fetch(`${STRK_BASE}/amounts.json`)
+  (amountsPromise ??= fetch(`${STRK_BASE}/amounts.json`, { signal: AbortSignal.timeout?.(20_000) })
     .then((r) => (r.ok ? (r.json() as Promise<number[]>) : null))
     .catch(() => null));
 
@@ -194,7 +195,7 @@ async function strkIndexLookup(def: AirdropDef, address: string): Promise<TokenT
 /* ---------- Cosmos ---------- */
 
 async function cosmosAccountNumber(rest: string, address: string, signal?: AbortSignal): Promise<number | null> {
-  const res = await fetch(`https://rest.cosmos.directory/${rest}/cosmos/auth/v1beta1/accounts/${address}`, { signal });
+  const res = await fetch(`https://rest.cosmos.directory/${rest}/cosmos/auth/v1beta1/accounts/${address}`, { signal: withTimeout(signal, 12_000) });
   if (res.status === 404 || res.status === 400) return null;
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const body = (await res.json()) as { account?: { account_number?: string; base_account?: { account_number?: string } } };
@@ -221,13 +222,13 @@ async function neutronClaim(def: AirdropDef, address: string, signal?: AbortSign
   if (!c?.airdropContract) return undefined;
   const base = `https://rest.cosmos.directory/${c.rest}/cosmwasm/wasm/v1/contract`;
   try {
-    const res = await fetch(`${base}/${c.airdropContract}/smart/${b64({ is_claimed: { address } })}`, { signal });
+    const res = await fetch(`${base}/${c.airdropContract}/smart/${b64({ is_claimed: { address } })}`, { signal: withTimeout(signal, 12_000) });
     if (!res.ok) return undefined;
     const claimed = ((await res.json()) as { data?: { is_claimed?: boolean } }).data?.is_claimed;
     if (!claimed) return [];
     let amount = 0;
     if (c.creditsContract) {
-      const a = await fetch(`${base}/${c.creditsContract}/smart/${b64({ allocation: { address } })}`, { signal });
+      const a = await fetch(`${base}/${c.creditsContract}/smart/${b64({ allocation: { address } })}`, { signal: withTimeout(signal, 12_000) });
       if (a.ok) amount = Number(((await a.json()) as { data?: { allocated_amount?: string } }).data?.allocated_amount ?? 0) / 1e6;
     }
     return [{ hash: '', ts: Date.parse(def.claimStart) / 1000, from: 'airdrop', to: address, token: def.token, symbol: def.ticker, amount }];
@@ -247,7 +248,7 @@ async function solanaClaimStatus(def: AirdropDef, wallet: string, signal?: Abort
   try {
     // With Jupiter's proof API we learn the exact tree and the eligible amount.
     if (cfg.proofApi) {
-      const res = await fetch(`https://worker.jup.ag/jup-claim-proof/${def.token}/${wallet}`, { signal });
+      const res = await fetch(`https://worker.jup.ag/jup-claim-proof/${def.token}/${wallet}`, { signal: withTimeout(signal, 12_000) });
       if (res.ok) {
         const text = await res.text();
         if (!text.trim()) return [];

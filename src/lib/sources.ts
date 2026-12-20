@@ -66,9 +66,9 @@ function endpoint(chain: Chain, source: Source, params: Record<string, string>, 
   return `${source.api}?${qs}`;
 }
 
-async function esCall<T>(url: string, signal?: AbortSignal): Promise<T[]> {
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const res = await getJson<EsResponse<T>>(url, { signal });
+async function esCall<T>(url: string, signal?: AbortSignal, quick = false): Promise<T[]> {
+  for (let attempt = 0; attempt < (quick ? 2 : 4); attempt++) {
+    const res = await getJson<EsResponse<T>>(url, quick ? { signal, retries: 1, timeoutMs: 15_000 } : { signal });
     if (Array.isArray(res.result)) return res.result;
     const msg = `${res.message ?? ''} ${typeof res.result === 'string' ? res.result : ''}`.trim();
     if (/no (transactions|token transfers|records) found/i.test(msg)) return [];
@@ -196,7 +196,7 @@ export async function fetchTokenTransfers(
     },
     opts.apiKey,
   );
-  const rows = await esCall<RawTokenTx>(url, opts.signal);
+  const rows = await esCall<RawTokenTx>(url, opts.signal, true);
   return rows.map((r) => ({
     hash: r.hash,
     ts: Number(r.timeStamp),
@@ -219,7 +219,7 @@ export async function fetchAllTokenTransfers(
   const out: TokenTransfer[] = [];
   for (let page = 1; page * 1000 <= cap; page++) {
     const url = endpoint(chain, source, { module: 'account', action: 'tokentx', address, page: String(page), offset: '1000', sort: 'asc' }, opts.apiKey);
-    const rows = await esCall<RawTokenTx>(url, opts.signal);
+    const rows = await esCall<RawTokenTx>(url, opts.signal, true);
     out.push(
       ...rows.map((r) => ({
         hash: r.hash,

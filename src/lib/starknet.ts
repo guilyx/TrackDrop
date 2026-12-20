@@ -3,7 +3,7 @@
  * account nonce: sampled at evenly spaced blocks, it gives transactions per period, and a binary
  * search finds the block of the first transaction.
  */
-import { sleep } from './http.ts';
+import { sleep, withTimeout } from './http.ts';
 import type { Aggregate } from '../analysis/types.ts';
 
 const RPC = 'https://starknet-rpc.publicnode.com';
@@ -26,7 +26,7 @@ async function batch<T>(calls: RpcCall[], signal?: AbortSignal): Promise<(T | nu
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(calls.map((c, i) => ({ jsonrpc: '2.0', id: i, method: c.method, params: c.params }))),
-        signal,
+        signal: withTimeout(signal, 20_000),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const body = (await res.json()) as { id: number; result?: T; error?: unknown }[];
