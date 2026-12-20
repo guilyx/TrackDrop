@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { CHAINS } from '../lib/chains.ts';
-import { getEtherscanKey, setEtherscanKey } from '../lib/storage.ts';
+import { getEtherscanKey, getSolanaRpc, setEtherscanKey, setSolanaRpc } from '../lib/storage.ts';
 
 export default function Settings({ open, onClose }: { open: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [key, setKey] = useState(getEtherscanKey);
+  const [solRpc, setSolRpc] = useState(getSolanaRpc);
 
   useEffect(() => {
     const d = ref.current;
@@ -20,13 +21,14 @@ export default function Settings({ open, onClose }: { open: boolean; onClose: ()
       ref={ref}
       onClose={onClose}
       onClick={(e) => e.target === ref.current && onClose()}
-      className="m-auto w-[min(92vw,520px)] rounded-2xl border border-ink-700 bg-ink-900 p-0 text-bone backdrop:bg-ink-950/80 backdrop:backdrop-blur-sm"
+      className="m-auto max-h-[90dvh] w-[min(92vw,520px)] overflow-y-auto rounded-2xl border border-ink-700 bg-ink-900 p-0 text-bone backdrop:bg-ink-950/80 backdrop:backdrop-blur-sm"
     >
       <form
         method="dialog"
         className="p-6 sm:p-7"
         onSubmit={() => {
           setEtherscanKey(key);
+          setSolanaRpc(solRpc);
           onClose();
         }}
       >
@@ -46,6 +48,22 @@ export default function Settings({ open, onClose }: { open: boolean; onClose: ()
             value={key}
             onChange={(e) => setKey(e.target.value)}
             placeholder="Paste your key"
+            autoComplete="off"
+            spellCheck={false}
+          />
+        </label>
+        <h2 className="mt-8 font-display text-3xl">Solana RPC</h2>
+        <p className="mt-3 text-[15px] leading-relaxed text-mist">
+          Optional. Solana history comes from the public endpoint, which some networks block. A free RPC URL with full history (Helius, for
+          example) makes Solana history and older Solana airdrop checks reliable. Stored in this browser only.
+        </p>
+        <label className="mt-5 block">
+          <span className="eyebrow">RPC URL</span>
+          <input
+            className="field mt-2"
+            value={solRpc}
+            onChange={(e) => setSolRpc(e.target.value)}
+            placeholder="https://mainnet.helius-rpc.com/?api-key=…"
             autoComplete="off"
             spellCheck={false}
           />

@@ -1,9 +1,9 @@
 import type { Journey } from '../analysis/journey.ts';
-import { CHAIN_BY_ID, addressUrl } from '../lib/chains.ts';
+import { getChain, addressUrl, type ChainId } from '../lib/chains.ts';
 import { dateS, int, usd } from '../lib/format.ts';
 import { seriesColor } from '../lib/palette.ts';
 
-export default function ChainTable({ j }: { j: Journey }) {
+export default function ChainTable({ j, addressFor }: { j: Journey; addressFor: (chainId: ChainId) => string }) {
   const max = j.chains[0].txs;
   return (
     <div className="-mx-5 overflow-x-auto px-5 sm:mx-0 sm:px-0">
@@ -19,15 +19,16 @@ export default function ChainTable({ j }: { j: Journey }) {
         </thead>
         <tbody>
           {j.chains.map((c, i) => {
-            const chain = CHAIN_BY_ID.get(c.chainId)!;
+            const chain = getChain(c.chainId)!;
             return (
               <tr key={c.chainId} className="border-b border-ink-800">
                 <td className="py-3 pr-4">
-                  <a href={addressUrl(c.chainId, j.address)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2.5 text-[15px] hover:text-copper-bright">
+                  <a href={addressUrl(c.chainId, addressFor(c.chainId))} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2.5 text-[15px] hover:text-copper-bright">
                     <span className="size-2.5 rounded-full" style={{ background: seriesColor(i) }} />
                     {chain.name}
                   </a>
                   {c.capped && <span className="ml-2 font-mono text-[10px] text-brass">capped</span>}
+                  {c.countsOnly && <span className="ml-2 font-mono text-[10px] text-fog" title="Only a transaction count is available for this chain">count only</span>}
                 </td>
                 <td className="w-[28%] py-3 pr-4">
                   <div className="flex items-center gap-3">
@@ -37,10 +38,12 @@ export default function ChainTable({ j }: { j: Journey }) {
                     <span className="tabular w-12 text-right font-mono text-[13px]">{int(c.txs)}</span>
                   </div>
                 </td>
-                <td className="tabular py-3 pr-4 text-right font-mono text-[13px] text-mist">{dateS(c.first.ts)}</td>
-                <td className="tabular py-3 pr-4 text-right font-mono text-[13px] text-mist">{dateS(c.last.ts)}</td>
+                <td className="tabular py-3 pr-4 text-right font-mono text-[13px] text-mist">{c.firstTs ? dateS(c.firstTs) : '—'}</td>
+                <td className="tabular py-3 pr-4 text-right font-mono text-[13px] text-mist">{c.lastTs ? dateS(c.lastTs) : '—'}</td>
                 <td className="tabular py-3 pr-4 text-right font-mono text-[13px]">{int(c.activeMonths)}</td>
-                <td className="tabular py-3 pr-4 text-right font-mono text-[13px]">{usd(c.gasUsd, { cents: true })}</td>
+                <td className="tabular py-3 pr-4 text-right font-mono text-[13px]" title={c.estimatedFees ? 'Estimated from a sample of transactions' : undefined}>
+                  {c.countsOnly ? '—' : `${c.estimatedFees ? '≈' : ''}${usd(c.gasUsd, { cents: true })}`}
+                </td>
                 <td className="tabular py-3 text-right font-mono text-[13px] text-mist" title="Days between the chain's first block and your first transaction on it">
                   {c.chainAgeDays === undefined ? '—' : `day ${int(c.chainAgeDays)}`}
                 </td>

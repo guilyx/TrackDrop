@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { go } from '../lib/router.ts';
-import { isAddress, looksLikeEns } from '../lib/ens.ts';
+import { classify, splitInput } from '../lib/addresses.ts';
 
 export default function AddressForm({
   autoFocus,
@@ -16,11 +16,13 @@ export default function AddressForm({
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const v = value.trim();
-    if (!isAddress(v) && !looksLikeEns(v)) {
-      setError('Enter a 0x address or an ENS name like vitalik.eth');
+    const parts = splitInput(value);
+    const bad = parts.find((p) => !classify(p));
+    if (!parts.length || bad) {
+      setError(bad ? `“${bad.slice(0, 24)}” isn't an address we can read` : 'Enter an address or an ENS name');
       return;
     }
+    const v = parts.join(',');
     setError('');
     if (target === 'hunt') go({ name: 'hunt', input: v });
     else go({ name: 'wallet', input: v, story: true });
@@ -44,7 +46,7 @@ export default function AddressForm({
             setValue(e.target.value);
             if (error) setError('');
           }}
-          placeholder="0x… or name.eth"
+          placeholder={compact ? '0x…, name.eth, Solana…' : 'EVM, Solana, Cosmos or Starknet address, or name.eth'}
           autoComplete="off"
           autoCapitalize="off"
           spellCheck={false}
@@ -59,6 +61,9 @@ export default function AddressForm({
       <p className={`mt-2 h-5 pl-5 text-[13px] text-oxblood ${error ? '' : 'invisible'}`} role="alert">
         {error || ' '}
       </p>
+      {!compact && (
+        <p className="-mt-1 pl-5 text-[13px] text-fog">Several wallets? Separate them with commas and they're played back as one.</p>
+      )}
     </form>
   );
 }

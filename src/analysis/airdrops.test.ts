@@ -67,6 +67,27 @@ describe('evaluateAirdrop', () => {
     expect(r.claim?.amount).toBe(400);
   });
 
+  it('counts a claim sent by someone else (relayer, claim bot) when tokens come from the distributor', () => {
+    const r = evaluateAirdrop(def, wallet({ 10: [tx('2022-01-01T00:00:00Z'), tx('2022-02-01T00:00:00Z')] }), [claimTransfer('0xrelayed', '2022-06-03T10:00:00Z')]);
+    expect(r.status).toBe('claimed');
+  });
+
+  it('counts mints from 0x0 for tokens minted on claim, and sums tranches', () => {
+    const zero = '0x0000000000000000000000000000000000000000';
+    const d: AirdropDef = { ...def, distributors: ['0x00000000000000000000000000000000000000d9'], mintOnClaim: true };
+    const parts = [
+      { ...claimTransfer('0xa', '2022-06-01T10:00:00Z'), from: zero, amount: 1000 },
+      { ...claimTransfer('0xb', '2022-07-01T10:00:00Z'), from: zero, amount: 59 },
+    ];
+    const r = evaluateAirdrop(d, wallet({ 10: [tx('2022-01-01T00:00:00Z')] }), parts);
+    expect(r.status).toBe('claimed');
+    expect(r.claim?.amount).toBe(1059);
+    expect(r.claimParts).toHaveLength(2);
+    // A mint is not a claim for tokens that don't mint on claim.
+    const plain = evaluateAirdrop({ ...d, mintOnClaim: false }, wallet({ 10: [tx('2022-01-01T00:00:00Z')] }), parts);
+    expect(plain.status).not.toBe('claimed');
+  });
+
   it('ignores a transfer of the token outside the claim window', () => {
     const r = evaluateAirdrop(def, wallet({ 10: [tx('2022-01-01T00:00:00Z'), tx('2022-02-01T00:00:00Z')] }), [claimTransfer('0xbought', '2024-01-01T00:00:00Z')]);
     expect(r.status).toBe('eligible');
@@ -120,15 +141,82 @@ describe('optimismAmount', () => {
 });
 
 describe('airdrop data', () => {
-  it('has unique ids, valid addresses and ordered dates', () => {
+  it('has unique ids, valid addresses for each family and ordered dates', () => {
     const ids = new Set(AIRDROPS.map((a) => a.id));
     expect(ids.size).toBe(AIRDROPS.length);
+    const evm = /^0x[0-9a-fA-F]{40}$/;
     for (const a of AIRDROPS) {
-      expect(a.token).toMatch(/^0x[0-9a-fA-F]{40}$/);
-      for (const d of a.distributors ?? []) expect(d).toMatch(/^0x[0-9a-fA-F]{40}$/);
-      expect(Date.parse(a.snapshot)).toBeLessThan(Date.parse(a.claimStart));
-      if (a.claimEnd) expect(Date.parse(a.claimStart)).toBeLessThan(Date.parse(a.claimEnd));
-      if (a.rule.kind === 'contracts') for (const c of a.rule.contracts) expect(c).toMatch(/^0x[0-9a-fA-F]{40}$/);
+      const family = a.family ?? 'evm';
+      if (family === 'evm') {
+        expect(a.token, a.id).toMatch(evm);
+        for (const d of a.distributors ?? []) expect(d, a.id).toMatch(evm);
+        for (const x of a.extraClaims ?? []) expect(x.token, a.id).toMatch(evm);
+      }
+      if (family === 'solana') expect(a.token, a.id).toMatch(/^[1-9A-HJ-NP-Za-km-z]{32,44}$/);
+      if (family === 'starknet') expect(a.token, a.id).toMatch(/^0x[0-9a-f]{1,64}$/);
+      if (family === 'cosmos') expect(a.cosmos?.prefix, a.id).toBeTruthy();
+      expect(Date.parse(a.snapshot), a.id).toBeLessThan(Date.parse(a.claimStart));
+      if (a.claimEnd) expect(Date.parse(a.claimStart), a.id).toBeLessThan(Date.parse(a.claimEnd));
+      if (a.rule.kind === 'contracts') for (const c of a.rule.contracts) expect(c, a.id).toMatch(evm);
     }
+  });
+});
+
+describe('several wallets in one profile', () => {
+  it('keeps the best outcome and adds up claims from two wallets', async () => {
+    const { evaluateAll } = await import('./airdrops.ts');
+    const other = '0x00000000000000000000000000000000000000ee';
+    const data: WalletData = {
+      address: ME,
+      addresses: [
+        { family: 'evm', address: ME },
+        { family: 'evm', address: other },
+      ],
+      fetchedAt: 0,
+      chains: [
+        { chainId: 10, address: ME, status: 'done', txs: [tx('2022-01-01T00:00:00Z')], received: 0 },
+        { chainId: 10, address: other, status: 'done', txs: [tx('2022-01-01T00:00:00Z', { from: other }), tx('2022-02-01T00:00:00Z', { from: other })], received: 0 },
+      ],
+    };
+    const claims = {
+      [`test|${ME}`]: [claimTransfer('0x1', '2022-06-01T00:00:00Z')],
+      [`test|${other}`]: [{ ...claimTransfer('0x2', '2022-06-02T00:00:00Z'), to: other }],
+    };
+    const [r] = evaluateAll(data, claims, [def]);
+    expect(r.status).toBe('claimed');
+    expect(r.claim?.amount).toBe(800);
+    // Each wallet's part keeps its own amount (they get priced one by one).
+    expect(r.claimParts?.map((c) => c.amount)).toEqual([400, 400]);
+  });
+});
+
+describe('mints that need a prior claim call (ZRO-style OFT tokens)', () => {
+  it('counts a mint only right after the wallet called the claim contract on that chain', async () => {
+    const zero = '0x0000000000000000000000000000000000000000';
+    const claimContract = '0x00000000000000000000000000000000000000c1';
+    const d: AirdropDef = {
+      ...def,
+      claimChainId: 42161,
+      distributors: ['0x00000000000000000000000000000000000000a1'],
+      extraClaims: [{ chainId: 1, token: def.token, distributors: [claimContract], mintOnClaim: true, mintRequiresCall: true }],
+      rule: { kind: 'claim-only' },
+    };
+    const mint = { ...claimTransfer('0xm', '2022-06-10T12:00:00Z'), from: zero, chainId: 1 };
+    const bridged = evaluateAirdrop(d, wallet({ 1: [tx('2022-06-01T00:00:00Z')] }), [mint]);
+    expect(bridged.status).toBe('absent');
+    const claimed = evaluateAirdrop(d, wallet({ 1: [tx('2022-06-10T11:58:00Z', { to: claimContract })] }), [mint]);
+    expect(claimed.status).toBe('claimed');
+  });
+});
+
+describe('claims seen only as a call (claim-and-stake, holding contracts)', () => {
+  it('counts a successful call to the claim contract when no token reached the wallet', () => {
+    const claimer = '0x00000000000000000000000000000000000000c2';
+    const d: AirdropDef = { ...def, rule: { kind: 'claim-only' }, callClaims: [claimer] };
+    const r = evaluateAirdrop(d, wallet({ 10: [tx('2022-06-02T10:00:00Z', { to: claimer })] }), []);
+    expect(r.status).toBe('claimed');
+    expect(r.claim?.amount).toBe(0);
+    const failed = evaluateAirdrop(d, wallet({ 10: [tx('2022-06-02T10:00:00Z', { to: claimer, failed: true })] }), []);
+    expect(failed.status).toBe('absent');
   });
 });

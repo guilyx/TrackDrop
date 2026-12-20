@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useSession, refreshSession, type Session } from '../lib/session.ts';
-import { CHAIN_BY_ID } from '../lib/chains.ts';
+import { getChain, type ChainId } from '../lib/chains.ts';
+import { FAMILY_LABEL } from '../lib/addresses.ts';
 import { go } from '../lib/router.ts';
 import { date, duration, int, shortAddr, usd } from '../lib/format.ts';
 import Layout from '../components/Layout.tsx';
@@ -74,7 +75,7 @@ function Empty({ session }: { session: Session }) {
         {unreadable.length > 0 && ` ${unreadable.length} chains were unavailable or need an Etherscan key (top right).`}
       </p>
       <div className="mt-8 flex flex-wrap gap-3">
-        <a className="btn btn-primary" href={`#/hunt/${session.address}`}>
+        <a className="btn btn-primary" href={`#/hunt/${encodeURIComponent(session.input)}`}>
           See what's still farmable
         </a>
         <a className="btn btn-ghost" href="#/">
@@ -114,7 +115,10 @@ function Ledger({ session, j, onPlay, onRefresh }: { session: Session; j: Journe
   const results = session.airdrops ?? [];
   const caught = results.filter((r) => r.status === 'claimed');
   const unread = Object.values(session.events).filter((e) => e.status === 'error' || e.status === 'skipped');
-  const input = session.sample ? 'sample' : session.ens ?? session.address!;
+  const input = session.sample ? 'sample' : session.input;
+  const addrs = session.addresses ?? [];
+  const addressFor = (chainId: ChainId) =>
+    session.data?.chains.find((c) => String(c.chainId) === String(chainId) && c.address && (c.txs.length || c.aggregate))?.address ?? j.address;
   const y0 = j.years[0].year;
   const y1 = j.years[j.years.length - 1].year;
 
@@ -126,8 +130,21 @@ function Ledger({ session, j, onPlay, onRefresh }: { session: Session; j: Journe
             {session.sample ? 'Sample wallet · made-up data' : 'Ledger'} · {y0 === y1 ? y0 : `${y0}–${y1}`}
           </p>
           <h1 className="mt-4 break-all font-display text-[48px] leading-[1] sm:text-[68px]">
-            {session.ens ?? <span className="font-mono text-[0.6em] tracking-tight">{shortAddr(j.address)}</span>}
+            {addrs.length > 1 ? (
+              `${addrs.length} wallets`
+            ) : (
+              session.ens ?? <span className="font-mono text-[0.6em] tracking-tight">{shortAddr(j.address)}</span>
+            )}
           </h1>
+          {addrs.length > 1 && (
+            <p className="mt-3 flex flex-wrap gap-2">
+              {addrs.map((a) => (
+                <span key={a.address} className="rounded-full border border-ink-700 px-2.5 py-1 font-mono text-[12px] text-mist">
+                  <span className="text-fog">{FAMILY_LABEL[a.family]}</span> {a.label ?? shortAddr(a.address)}
+                </span>
+              ))}
+            </p>
+          )}
           <p className="mt-4 max-w-xl text-[17px] leading-relaxed text-mist">
             <span className="text-bone">{j.archetype.title}.</span> {j.archetype.line}
           </p>
@@ -155,15 +172,15 @@ function Ledger({ session, j, onPlay, onRefresh }: { session: Session; j: Journe
 
       <div className="mt-14 grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-5">
         <Stat label="Transactions" value={int(j.totalTxs)} sub={`${int(j.failedTxs)} reverted`} />
-        <Stat label="Chains" value={int(j.chains.length)} sub={`most on ${CHAIN_BY_ID.get(j.chains[0].chainId)?.name}`} />
+        <Stat label="Chains" value={int(j.chains.length)} sub={`most on ${getChain(j.chains[0].chainId)?.name}`} />
         <Stat label="Active days" value={int(j.activeDays)} sub={`over ${duration(j.spanDays)}`} />
-        <Stat label="Spent on gas" value={usd(j.gasUsd, { compact: true })} sub={`max ${usd(j.priciest.usd)} in one tx`} />
+        <Stat label="Spent on fees" value={usd(j.gasUsd, { compact: true })} sub={j.priciest ? `max ${usd(j.priciest.usd)} in one tx` : 'no fee data'} />
         <Stat label="Drops caught" value={int(caught.length)} sub={caught.length ? caught.map((c) => c.def.ticker).join(' · ') : 'none found'} />
       </div>
 
       {unread.length > 0 && (
         <p className="mt-8 rounded-xl border border-ink-700 bg-ink-900/60 px-4 py-3 text-[14px] text-mist">
-          Not included: {unread.map((e) => CHAIN_BY_ID.get(e.chainId)?.name).join(', ')}.{' '}
+          Not included: {unread.map((e) => getChain(e.chainId)?.name).join(', ')}.{' '}
           {unread.some((e) => e.status === 'skipped') ? 'Add a free Etherscan key in settings to read the rest.' : 'Their explorers did not respond; try Refresh later.'}
         </p>
       )}
@@ -187,7 +204,7 @@ function Ledger({ session, j, onPlay, onRefresh }: { session: Session; j: Journe
       </Section>
 
       <Section eyebrow="Every chain" title="The ledger" aside={<p className="max-w-xs text-[13px] text-fog">“Arrived” counts days from the chain's first block to your first transaction on it.</p>}>
-        <ChainTable j={j} />
+        <ChainTable j={j} addressFor={addressFor} />
       </Section>
 
       <Section
@@ -205,9 +222,9 @@ function Ledger({ session, j, onPlay, onRefresh }: { session: Session; j: Journe
       <Section eyebrow="Firsts" title="A few more numbers">
         <dl className="grid gap-x-10 sm:grid-cols-2">
           {[
-            ['First transaction', `${date(j.first.tx.ts)} on ${CHAIN_BY_ID.get(j.first.chainId)?.name}`],
-            ['Latest transaction', `${date(j.last.tx.ts)} on ${CHAIN_BY_ID.get(j.last.chainId)?.name}`],
-            ['Busiest day', `${int(j.busiestDay.count)} transactions`],
+            ['First activity', `${date(j.first.ts)} on ${getChain(j.first.chainId)?.name}`],
+            ['Latest activity', `${date(j.last.ts)} on ${getChain(j.last.chainId)?.name}`],
+            ['Busiest day', j.busiestDay ? `${int(j.busiestDay.count)} transactions` : '—'],
             ['Longest streak', `${int(j.longestStreak.days)} days`],
             ['Longest silence', `${int(j.longestGap.days)} days`],
             ['Contracts touched', int(j.uniqueContracts)],

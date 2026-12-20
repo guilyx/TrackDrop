@@ -19,18 +19,30 @@ export default function About() {
       <div className="mt-14">
         <Q q="Where the data comes from">
           <p>
-            Your browser asks public block explorers for the wallet's transaction list on each chain, using the Etherscan-style API most explorers share. No
-            key needed for {free.join(', ')}.
+            Your browser asks public block explorers and RPC nodes directly. EVM chains use the Etherscan-style API most explorers share; no key needed for{' '}
+            {free.join(', ')}. {keyed.join(', ')} are only reachable through Etherscan's API: add a free key in settings to include them. It stays in your
+            browser.
           </p>
-          <p>{keyed.join(', ')} are only reachable through Etherscan's API. Add a free key in settings to include them; it stays in your browser.</p>
-          <p>Gas is priced in USD at the monthly average price of the gas token when you paid it (Binance market data), not at today's price.</p>
+          <p>
+            Solana comes from a public RPC node; fees there are estimated from a sample of your transactions. Celestia has a free indexer (Celenium) with
+            full history. Other Cosmos chains only expose an account's transaction count, so they appear as counts. Starknet has no free indexer either:
+            TrackDrop samples your account's nonce through time to rebuild roughly when you were active. Hyperliquid trades come from its public API and
+            use your EVM address.
+          </p>
+          <p>Fees are priced in USD at the monthly average price of the gas token when you paid them (Binance market data), not at today's price.</p>
         </Q>
         <Q q="What counts as your activity">
           <p>
-            Transactions the wallet sent. Incoming transfers, airdropped spam and internal calls don't count toward totals. Very large wallets are capped at
-            20,000 transactions per chain.
+            On EVM chains, transactions the wallet sent; incoming transfers, airdropped spam and internal calls don't count. On Solana, every transaction the
+            wallet signed or appeared in. On Hyperliquid, every fill. Very large wallets are capped at 20,000 transactions per chain.
           </p>
           <p>Hours and days use your local time zone.</p>
+        </Q>
+        <Q q="Several wallets">
+          <p>
+            Paste addresses separated by commas and they're read as one profile. Cosmos addresses are converted to every Cosmos chain that shares the same
+            key type. Each airdrop is checked on every wallet that could have received it, and the best result is shown.
+          </p>
         </Q>
         <Q q="How airdrop checks work">
           <p>

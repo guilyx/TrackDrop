@@ -5,11 +5,11 @@
 
 Your airdrop years, played back.
 
-Paste a wallet address or ENS name. TrackDrop reads the wallet's history across 19 EVM chains and gives you three things:
+Paste a wallet address or ENS name, or several at once. TrackDrop reads EVM (19 chains plus Hyperliquid), Solana, Starknet and Cosmos wallets and plays them back as one history. It gives you three things:
 
 - **The replay.** Full-screen cards in the style of Spotify Wrapped: first transaction, top chains, how early you were, gas spent, busiest day, habits, airdrops caught and missed. It ends with an image you can save and share.
 - **The ledger.** The numbers behind the cards: a monthly heatmap, a year-by-year split by chain, a per-chain table and a few records.
-- **Airdrops.** Past drops checked against the wallet, open deadlines, a researched list of what still looks farmable, and an estimator for whether farming something is worth the cost.
+- **Airdrops.** Around 60 past drops checked against every wallet in the profile (from UNI in 2020 to Rainbow in 2026: ARB, OP, ZK, ZRO on every claim chain, ENA, EIGEN, JUP, JTO, GRASS, STRK, HYPE, TIA and more), open deadlines, a researched list of what still looks farmable, and an estimator for whether farming something is worth the cost.
 
 It's a static site with no backend and no wallet connection. Everything runs in the browser.
 
@@ -17,15 +17,36 @@ Try it without a wallet: open `#/w/sample/play` for a made-up sample.
 
 ## How it works
 
-**Transactions.** The browser calls the Etherscan-style `txlist` endpoint on public explorers: Blockscout instances, zkSync's explorer API, Scrollscan and Routescan. None of them need a key. Linea, Blast, Taiko, Berachain and Monad are only reachable through Etherscan's API. To include them, paste a free Etherscan key in settings. The key stays in local storage and is only sent to `api.etherscan.io`.
+**Transactions.** Everything is read from free, public, CORS-enabled APIs:
 
-Only transactions the wallet sent count toward the stats. Very large wallets are capped at 20,000 transactions per chain.
+| Family | Source | What you get |
+|---|---|---|
+| EVM | Blockscout, zkSync's explorer, Scrollscan, Routescan (Etherscan-style `txlist`) | Full history of sent transactions |
+| EVM, key-only chains | Etherscan API v2 with your own free key | Linea, Blast, Taiko, Berachain, Monad |
+| Hyperliquid | `api.hyperliquid.xyz` | Fills (latest 10,000) and ledger (deposits, transfers, drops) |
+| Solana | Public mainnet RPC, or your own RPC URL | Full history; fees estimated from a sample |
+| Starknet | Public RPC (`starknet-rpc.publicnode.com`) | Transaction count per month, rebuilt by sampling the account nonce through time |
+| Celestia | Celenium | Full history |
+| Other Cosmos chains | `rest.cosmos.directory` | Transaction count only (public nodes are pruned) |
+
+Several wallets can be pasted together, comma-separated. A Cosmos address is re-encoded for every chain that shares its key type; an EVM address is also checked on Hyperliquid and on ethsecp256k1 Cosmos chains (e.g. DYM).
+
+Keys and RPC URLs you add in settings stay in local storage and are only sent to the service they belong to.
 
 **Gas in USD.** Each fee is priced at the gas token's average price for the month it was paid, using Binance's public market data. It is not priced at today's rate.
 
 **How early.** "Arrived" counts the days between a chain's first block and the wallet's first transaction on it. The first-block date comes from the explorer, so no launch dates are hard-coded.
 
-**Airdrop checks.** For each past drop, TrackDrop looks for the token arriving in the wallet during the claim window (`tokentx` on the claim chain). If it finds the token, the drop is marked claimed and valued on the claim day and today. If not, a simplified version of the published criteria is applied to activity before the snapshot. That gives one of four results: qualified but unclaimed, under the bar, arrived late, or not there.
+**Airdrop checks.** A claim is found in one of these ways, depending on how the drop was distributed:
+
+- EVM: the token arriving from the drop's claim contract during the claim window (`tokentx`), whoever sent the claim transaction. Drops that mint on claim (ZK) count mints; ZRO's mints off Arbitrum also need the wallet's own call to that chain's claim contract, since bridging mints too.
+- Solana merkle distributors (JUP, JTO, TNSR, ZEUS, CLOUD, DRIFT, WEN): the wallet's ClaimStatus account, which is current state, so no archive history is needed. Jupiter's proof API also tells "eligible, never claimed" apart from "not eligible".
+- Other Solana drops (GRASS, PYTH, W and more): the token's first arrival in the wallet's token account, which needs a full-history RPC.
+- STRK: a bundled index of every provisions claim (`public/data/strk`, 606k claims, about 4.4 MB in 7-byte records), searchable by Starknet recipient or by the Ethereum address that qualified. Claims were relayed and not indexed by address onchain, so no live query can find them.
+- HYPE and PURR: the Hyperliquid ledger's genesis entries.
+- Cosmos genesis drops (OSMO, JUNO, TIA, DYM, SAGA): whether the account already existed at genesis. NTRN: Neutron's airdrop contract.
+
+If no claim is found, a simplified version of the published criteria is applied to activity before the snapshot: qualified but unclaimed, under the bar, arrived late, or not there. Each drop is marked strong or weak depending on how closely the check follows the real criteria.
 
 These are approximations. Projects rarely publish every rule, and many filtered sybils after the fact.
 
@@ -59,7 +80,8 @@ src/
 
 ## Keeping the data current
 
-- **Past airdrops:** `src/data/airdrops.ts`. Each entry has the snapshot date, claim window, token address, claim contract, eligibility rule and a source.
+- **Past airdrops:** `src/data/airdrops.ts`. Each entry has the snapshot date, claim window, token address, claim contracts, how to detect the claim, an eligibility rule and a source. Addresses were checked onchain when added.
+- **STRK index:** rebuilt from Starknet's `ClaimServed` events; see the comment in `src/lib/claims.ts` for the format.
 - **Farmable list:** `src/data/farm.ts`. Bump `REVIEWED` when you update it, and give every entry a source. The list goes stale quickly, so pull requests are welcome.
 - **Chains:** `src/lib/chains.ts`. Add a chain with its explorer API; any Etherscan-compatible endpoint works.
 

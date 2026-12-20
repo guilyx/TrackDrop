@@ -1,5 +1,5 @@
 import type { Journey } from '../analysis/journey.ts';
-import { CHAIN_BY_ID } from './chains.ts';
+import { getChain } from './chains.ts';
 import { SERIES, OTHER } from './palette.ts';
 import { int, shortAddr, usd } from './format.ts';
 
@@ -196,7 +196,7 @@ export async function renderShareCard(j: Journey, opts: { name?: string; caught:
   ctx.fillText('WHERE IT HAPPENED', 80, by);
   const top = j.chains.slice(0, 5);
   const rest = j.totalTxs - top.reduce((s, c) => s + c.txs, 0);
-  const parts = [...top.map((c, i) => ({ name: CHAIN_BY_ID.get(c.chainId)?.name ?? '', v: c.txs, color: SERIES[i] })), ...(rest > 0 ? [{ name: 'Other', v: rest, color: OTHER }] : [])];
+  const parts = [...top.map((c, i) => ({ name: getChain(c.chainId)?.name ?? '', v: c.txs, color: SERIES[i] })), ...(rest > 0 ? [{ name: 'Other', v: rest, color: OTHER }] : [])];
   let x = 80;
   const bw = W - 160;
   parts.forEach((p) => {

@@ -1,6 +1,6 @@
 import { Fragment, useRef } from 'react';
 import type { Journey } from '../analysis/journey.ts';
-import { CHAIN_BY_ID } from '../lib/chains.ts';
+import { getChain } from '../lib/chains.ts';
 import { OTHER, RAMP, EMPTY, rampColor, seriesColor } from '../lib/palette.ts';
 import { compactNum, int, monthKeyLabel } from '../lib/format.ts';
 import { ERAS } from '../data/eras.ts';
@@ -116,16 +116,17 @@ export function YearStack({ j }: { j: Journey }) {
   const box = useRef<HTMLDivElement>(null);
   const { setTip, node } = useTip();
   const top = j.chains.slice(0, 5).map((c) => c.chainId);
-  const series = [...top.map((id, i) => ({ id, name: CHAIN_BY_ID.get(id)?.name ?? '', color: seriesColor(i) }))];
+  const series = [...top.map((id, i) => ({ id, name: getChain(id)?.name ?? '', color: seriesColor(i) }))];
   const hasOther = j.chains.length > 5;
   if (hasOther) series.push({ id: -1, name: 'Other', color: OTHER });
   const max = Math.max(...j.years.map((y) => y.txs));
   const ticks = niceTicks(max);
   const H = 220;
 
-  const segs = (byChain: Record<number, number>) => {
-    const out = top.map((id, i) => ({ name: series[i].name, color: series[i].color, v: byChain[id] ?? 0 }));
-    if (hasOther) out.push({ name: 'Other', color: OTHER, v: Object.entries(byChain).filter(([id]) => !top.includes(Number(id))).reduce((s, [, v]) => s + v, 0) });
+  const segs = (byChain: Record<string, number>) => {
+    const out = top.map((id, i) => ({ name: series[i].name, color: series[i].color, v: byChain[String(id)] ?? 0 }));
+    const topKeys = top.map(String);
+    if (hasOther) out.push({ name: 'Other', color: OTHER, v: Object.entries(byChain).filter(([id]) => !topKeys.includes(id)).reduce((s, [, v]) => s + v, 0) });
     return out;
   };
 

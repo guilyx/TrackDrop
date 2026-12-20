@@ -1,5 +1,6 @@
 import AddressForm from '../components/AddressForm.tsx';
 import { CHAINS } from '../lib/chains.ts';
+import { AIRDROPS } from '../data/airdrops.ts';
 
 function PreviewCard() {
   // Illustrative only: a still frame of what the replay looks like.
@@ -72,15 +73,15 @@ export default function Home() {
     <div className="mx-auto max-w-6xl px-5 sm:px-8">
       <section className="grid items-center gap-14 pt-10 pb-20 sm:pt-16 lg:grid-cols-[1.25fr_1fr] lg:gap-10">
         <div>
-          <p className="eyebrow animate-fade">Onchain retrospective · {chainNames.length} chains</p>
+          <p className="eyebrow animate-fade">Onchain retrospective · {chainNames.length} chains · {AIRDROPS.length} airdrops</p>
           <h1 className="mt-6 animate-rise font-display text-[56px] leading-[0.95] tracking-[-0.01em] sm:text-[84px]">
             Your airdrop years,
             <br />
             <em className="text-copper-bright">played back.</em>
           </h1>
           <p className="mt-7 max-w-xl animate-rise text-[18px] leading-relaxed text-mist [animation-delay:80ms]">
-            Paste a wallet. TrackDrop reads its history and plays it back: where it started, what it cost, which
-            drops you caught and which ones you missed.
+            Paste a wallet, or a few. EVM, Solana, Cosmos and Starknet are all read and played back together: where it
+            started, what it cost, which drops you caught and which ones you missed.
           </p>
           <div className="mt-9 max-w-xl animate-rise [animation-delay:140ms]">
             <AddressForm autoFocus />
