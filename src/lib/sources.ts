@@ -97,6 +97,7 @@ export function normalizeTx(raw: RawTx): Tx {
     to: (raw.to ?? '').toLowerCase(),
     value: wei(raw.value),
     fee,
+    gasPrice: raw.gasPrice ? Number(raw.gasPrice) / 1e9 : undefined,
     method: method.toLowerCase(),
     failed: raw.isError === '1' || raw.txreceipt_status === '0',
   };

@@ -64,3 +64,23 @@ export const setSolanaRpc = (url: string) => {
     /* ignore */
   }
 };
+
+const STATS_OPT_OUT = 'trackdrop:stats-opt-out';
+
+/** True when this browser asked not to add its wallets to the anonymous stats. */
+export const getStatsOptOut = () => {
+  try {
+    return localStorage.getItem(STATS_OPT_OUT) === '1';
+  } catch {
+    return false;
+  }
+};
+
+export const setStatsOptOut = (out: boolean) => {
+  try {
+    if (out) localStorage.setItem(STATS_OPT_OUT, '1');
+    else localStorage.removeItem(STATS_OPT_OUT);
+  } catch {
+    /* ignore */
+  }
+};

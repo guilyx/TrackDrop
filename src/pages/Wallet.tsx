@@ -12,6 +12,8 @@ import { EraList, MonthHeatmap, YearStack } from '../components/Charts.tsx';
 import ChainTable from '../components/ChainTable.tsx';
 import AirdropTable from '../components/AirdropTable.tsx';
 import Rings from '../components/Rings.tsx';
+import { Section, Stat } from '../components/Section.tsx';
+import StatsStrip from '../components/StatsStrip.tsx';
 import type { Journey } from '../analysis/journey.ts';
 
 export default function Wallet({ input, autoplay }: { input: string; autoplay: boolean }) {
@@ -87,31 +89,6 @@ function Empty({ session }: { session: Session }) {
   );
 }
 
-function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
-  return (
-    <div className="border-t border-ink-700 pt-4">
-      <p className="eyebrow">{label}</p>
-      <p className="mt-3 text-[34px] font-semibold leading-none tracking-[-0.03em] sm:text-[40px]">{value}</p>
-      {sub && <p className="mt-2 font-mono text-[12px] text-fog">{sub}</p>}
-    </div>
-  );
-}
-
-function Section({ eyebrow, title, children, aside }: { eyebrow: string; title: string; children: React.ReactNode; aside?: React.ReactNode }) {
-  return (
-    <section className="mt-20">
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="eyebrow">{eyebrow}</p>
-          <h2 className="mt-3 font-display text-[38px] leading-none sm:text-[44px]">{title}</h2>
-        </div>
-        {aside}
-      </div>
-      {children}
-    </section>
-  );
-}
-
 function Ledger({ session, j, onPlay, onRefresh }: { session: Session; j: Journey; onPlay: () => void; onRefresh: () => void }) {
   const results = session.airdrops ?? [];
   const caught = results.filter((r) => r.status === 'claimed');
@@ -160,6 +137,9 @@ function Ledger({ session, j, onPlay, onRefresh }: { session: Session; j: Journe
             <a className="btn btn-ghost" href={`#/hunt/${encodeURIComponent(input)}`}>
               Airdrops for this wallet
             </a>
+            <a className="btn btn-ghost" href={`#/gas/${encodeURIComponent(input)}`}>
+              Gas report
+            </a>
             {!session.sample && (
               <button className="btn btn-ghost" onClick={onRefresh} title="Read the explorers again">
                 Refresh
@@ -179,6 +159,8 @@ function Ledger({ session, j, onPlay, onRefresh }: { session: Session; j: Journe
         <Stat label="Spent on fees" value={usd(j.gasUsd, { compact: true })} sub={j.priciest ? `max ${usd(j.priciest.usd)} in one tx` : 'no fee data'} />
         <Stat label="Drops caught" value={int(caught.length)} sub={caught.length ? tickerList(caught.map((c) => c.def.ticker)) : 'none found'} />
       </div>
+
+      <StatsStrip stats={session.stats} airdrops={session.airdrops} />
 
       {unread.length > 0 && (
         <p className="mt-8 rounded-xl border border-ink-700 bg-ink-900/60 px-4 py-3 text-[14px] text-mist">

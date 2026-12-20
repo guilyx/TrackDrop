@@ -76,6 +76,8 @@ export function sampleWallet(): WalletData {
         to: i === 0 ? CONTRACTS[0] : CONTRACTS[Math.floor(r() ** 2 * CONTRACTS.length)],
         value: r() < 0.3 ? Math.round(r() * 2000) / 1000 : 0,
         fee: p.fee[0] + r() ** 3 * (p.fee[1] - p.fee[0]),
+        // Gas price from the index, so the random sequence (and the rest of the sample) stays put.
+        ...(p.chainId === 1 ? { gasPrice: 8 + Math.round(((i * 7919) % 101) ** 2.4 / 270) } : {}),
         method: METHODS[Math.floor(r() ** 1.6 * METHODS.length)],
         failed: r() < 0.035,
       });
