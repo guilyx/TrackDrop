@@ -3,7 +3,7 @@ import type { Session } from '../lib/session.ts';
 import type { Journey } from '../analysis/journey.ts';
 import { renderShareCard } from '../lib/shareCard.ts';
 import { go } from '../lib/router.ts';
-import { replayUrl } from '../lib/share.ts';
+import { shareUrl } from '../lib/share.ts';
 import ShareOnX from '../components/ShareOnX.tsx';
 
 export default function ShareActions({ session, journey, onClose }: { session: Session; journey: Journey; onClose: () => void }) {
@@ -36,7 +36,7 @@ export default function ShareActions({ session, journey, onClose }: { session: S
   };
 
   const copy = async () => {
-    const url = replayUrl(input);
+    const url = shareUrl(session, journey);
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);

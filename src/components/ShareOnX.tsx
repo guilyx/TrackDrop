@@ -1,6 +1,6 @@
 import type { Journey } from '../analysis/journey.ts';
 import type { Session } from '../lib/session.ts';
-import { replayUrl, shareText, xIntentUrl } from '../lib/share.ts';
+import { shareText, shareUrl, xIntentUrl } from '../lib/share.ts';
 
 export function XLogo({ size = 14 }: { size?: number }) {
   return (
@@ -16,7 +16,7 @@ export function XLogo({ size = 14 }: { size?: number }) {
 /** Opens X's composer with the wallet's numbers and a link to its replay. */
 export default function ShareOnX({ session, journey, className = 'btn btn-ghost' }: { session: Session; journey: Journey; className?: string }) {
   if (session.sample) return null;
-  const href = xIntentUrl(shareText(session, journey), replayUrl(session.input));
+  const href = xIntentUrl(shareText(session, journey), shareUrl(session, journey));
   return (
     <a className={className} href={href} target="_blank" rel="noopener noreferrer">
       <XLogo />
