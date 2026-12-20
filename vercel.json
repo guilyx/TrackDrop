@@ -1,0 +1,5 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [{ "source": "/r/:input", "destination": "/api/r?input=:input" }],
+  "functions": { "api/r.ts": { "includeFiles": "api/_fonts/**" } }
+}

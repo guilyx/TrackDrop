@@ -54,6 +54,8 @@ These are approximations. Projects rarely publish every rule, and many filtered 
 
 **Rankings.** After a wallet is read, an anonymous summary (counts, gas, airdrop statuses) goes to `/api/stats`, a Vercel Function that stores one row per wallet in Neon Postgres, keyed by a keyed hash of the addresses. It answers with how the wallet compares with the others, once there are 100. Browsers can opt out of being stored in settings. Schema, setup and example queries: [`db/README.md`](db/README.md).
 
+**Share links.** On trackdrop.xyz, Share on X and Copy link give `/r/<wallet>?…` links that carry the card's numbers. `api/r.ts` answers link crawlers with a page whose preview image is that wallet's card (1200×630, drawn with `@vercel/og`), and sends people on to the replay. The site itself routes on the URL hash, which crawlers never see, so plain replay links all preview the same.
+
 **Caching.** Results are kept in local storage for an hour.
 
 ## Development
@@ -73,7 +75,7 @@ Other scripts: `npm run lint`, `npm test`, `npm run build`, `npm run preview`.
 ## Layout
 
 ```
-api/            stats.ts: the one server function (anonymous rankings)
+api/            stats.ts (anonymous rankings) and r.ts (share links with preview cards)
 db/             stats schema and admin notes
 src/
   lib/          chains, explorer fetching, prices, ENS, routing, session store
