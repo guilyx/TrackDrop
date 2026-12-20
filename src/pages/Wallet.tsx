@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import ShareOnX from '../components/ShareOnX.tsx';
 import { useSession, refreshSession, type Session } from '../lib/session.ts';
 import { getChain, type ChainId } from '../lib/chains.ts';
 import { FAMILY_LABEL } from '../lib/addresses.ts';
@@ -155,6 +156,7 @@ function Ledger({ session, j, onPlay, onRefresh }: { session: Session; j: Journe
               </svg>
               Replay
             </button>
+            <ShareOnX session={session} journey={j} />
             <a className="btn btn-ghost" href={`#/hunt/${encodeURIComponent(input)}`}>
               Airdrops for this wallet
             </a>
@@ -175,7 +177,7 @@ function Ledger({ session, j, onPlay, onRefresh }: { session: Session; j: Journe
         <Stat label="Chains" value={int(j.chains.length)} sub={`most on ${getChain(j.chains[0].chainId)?.name}`} />
         <Stat label="Active days" value={int(j.activeDays)} sub={`over ${duration(j.spanDays)}`} />
         <Stat label="Spent on fees" value={usd(j.gasUsd, { compact: true })} sub={j.priciest ? `max ${usd(j.priciest.usd)} in one tx` : 'no fee data'} />
-        <Stat label="Drops caught" value={int(caught.length)} sub={caught.length ? caught.map((c) => c.def.ticker).join(' · ') : 'none found'} />
+        <Stat label="Drops caught" value={int(caught.length)} sub={caught.length ? tickerList(caught.map((c) => c.def.ticker)) : 'none found'} />
       </div>
 
       {unread.length > 0 && (
@@ -240,4 +242,11 @@ function Ledger({ session, j, onPlay, onRefresh }: { session: Session; j: Journe
       </Section>
     </div>
   );
+}
+
+/** "OP ×3 · DYM": repeated rounds of one token collapse into a count. */
+function tickerList(tickers: string[]): string {
+  const counts = new Map<string, number>();
+  for (const t of tickers) counts.set(t, (counts.get(t) ?? 0) + 1);
+  return [...counts].map(([t, n]) => (n > 1 ? `${t} ×${n}` : t)).join(' · ');
 }

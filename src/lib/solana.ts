@@ -3,7 +3,7 @@
  * and associated-token-account history for airdrop claims.
  */
 import { base58Decode, base58Encode } from './addresses.ts';
-import { sleep } from './http.ts';
+import { sleep, withTimeout } from './http.ts';
 import { getSolanaRpc } from './storage.ts';
 import type { Tx } from '../analysis/types.ts';
 
@@ -39,7 +39,7 @@ async function rpcAt<T>(url: string, method: string, params: unknown[], signal?:
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
-        signal,
+        signal: withTimeout(signal, 15_000),
       });
       if (res.status === 401 || res.status === 403) throw Object.assign(new Error(`HTTP ${res.status}`), { fatal: true });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);

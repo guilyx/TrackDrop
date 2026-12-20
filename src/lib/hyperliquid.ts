@@ -1,5 +1,5 @@
 /** Hyperliquid's public info API: trade history for an EVM address, plus ledger events. */
-import { sleep } from './http.ts';
+import { sleep, withTimeout } from './http.ts';
 import type { Tx } from '../analysis/types.ts';
 
 const API = 'https://api.hyperliquid.xyz/info';
@@ -8,9 +8,9 @@ export const HYPERLIQUID_GENESIS_TS = Date.parse('2023-06-01T00:00:00Z') / 1000;
 
 async function info<T>(body: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
   for (let attempt = 0; ; attempt++) {
-    const res = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal });
+    const res = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: withTimeout(signal, 15_000) });
     if (res.ok) return (await res.json()) as T;
-    if (attempt >= 3 || (res.status !== 429 && res.status < 500)) throw new Error(`HTTP ${res.status}`);
+    if (attempt >= 2 || (res.status !== 429 && res.status < 500)) throw new Error(`HTTP ${res.status}`);
     await sleep(800 * 2 ** attempt);
   }
 }

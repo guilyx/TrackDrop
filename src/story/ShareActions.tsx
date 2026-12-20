@@ -3,6 +3,8 @@ import type { Session } from '../lib/session.ts';
 import type { Journey } from '../analysis/journey.ts';
 import { renderShareCard } from '../lib/shareCard.ts';
 import { go } from '../lib/router.ts';
+import { replayUrl } from '../lib/share.ts';
+import ShareOnX from '../components/ShareOnX.tsx';
 
 export default function ShareActions({ session, journey, onClose }: { session: Session; journey: Journey; onClose: () => void }) {
   const [busy, setBusy] = useState(false);
@@ -34,7 +36,7 @@ export default function ShareActions({ session, journey, onClose }: { session: S
   };
 
   const copy = async () => {
-    const url = `${location.origin}${location.pathname}#/w/${encodeURIComponent(input)}/play`;
+    const url = replayUrl(input);
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
@@ -46,8 +48,9 @@ export default function ShareActions({ session, journey, onClose }: { session: S
 
   return (
     <div data-interactive className="animate-rise space-y-3 [animation-delay:200ms]">
+      {!session.sample && <ShareOnX session={session} journey={journey} className="btn btn-primary w-full justify-center" />}
       <div className="grid grid-cols-2 gap-3">
-        <button type="button" className="btn btn-primary" onClick={save} disabled={busy}>
+        <button type="button" className={session.sample ? 'btn btn-primary' : 'btn btn-ghost'} onClick={save} disabled={busy}>
           {busy ? 'Rendering…' : 'Save image'}
         </button>
         <button type="button" className="btn btn-ghost" onClick={copy}>
