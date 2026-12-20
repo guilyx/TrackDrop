@@ -13,6 +13,8 @@ export interface Tx {
   value: number;
   /** Fee paid in native units, L1 data fee included when the explorer reports it. */
   fee: number;
+  /** Gas price paid, in gwei (EVM only). */
+  gasPrice?: number;
   /** 4-byte selector, or '0x' for plain transfers. */
   method: string;
   failed: boolean;

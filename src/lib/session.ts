@@ -46,6 +46,7 @@ class SessionStore {
   started = false;
   ctrl = new AbortController();
   claimsCtrl?: AbortController;
+  lookedUp = new Set<string>();
 
   /** Stop waiting for airdrop lookups; whatever hasn't answered reads "couldn't check". */
   skipAirdrops() {
@@ -194,21 +195,28 @@ class SessionStore {
     return out;
   }
 
-  async loadNames(journey: Journey) {
-    const unknown = journey.topMethods.map((m) => m.method).filter((m) => /^0x[0-9a-f]{8}$/.test(m) && !KNOWN_METHODS[m]);
-    if (unknown.length) {
-      try {
-        const res = await getJson<{ result?: { function?: Record<string, { name: string }[] | null> } }>(
-          `https://api.4byte.sourcify.dev/signature-database/v1/lookup?function=${unknown.join(',')}&filter=true`,
-          { retries: 1 },
-        );
-        const names: Record<string, string> = {};
-        for (const [sel, hits] of Object.entries(res.result?.function ?? {})) if (hits?.[0]) names[sel] = shortSignature(hits[0].name);
-        this.set({ methodNames: { ...this.state.methodNames, ...names } });
-      } catch {
-        /* selectors stay as hex */
-      }
+  /** Name unknown 4-byte selectors (up to 60 per call) through the Sourcify signature database. */
+  async lookupMethods(selectors: string[]) {
+    const unknown = [...new Set(selectors)]
+      .filter((m) => /^0x[0-9a-f]{8}$/.test(m) && !KNOWN_METHODS[m] && !(m in this.state.methodNames) && !this.lookedUp.has(m))
+      .slice(0, 60);
+    if (!unknown.length) return;
+    for (const m of unknown) this.lookedUp.add(m);
+    try {
+      const res = await getJson<{ result?: { function?: Record<string, { name: string }[] | null> } }>(
+        `https://api.4byte.sourcify.dev/signature-database/v1/lookup?function=${unknown.join(',')}&filter=true`,
+        { retries: 1 },
+      );
+      const names: Record<string, string> = {};
+      for (const [sel, hits] of Object.entries(res.result?.function ?? {})) if (hits?.[0]) names[sel] = shortSignature(hits[0].name);
+      if (Object.keys(names).length) this.set({ methodNames: { ...this.state.methodNames, ...names } });
+    } catch {
+      /* selectors stay as hex */
     }
+  }
+
+  async loadNames(journey: Journey) {
+    await this.lookupMethods(journey.topMethods.map((m) => m.method));
     const names: Record<string, string> = {};
     await Promise.all(
       journey.topContracts.map(async (c) => {
@@ -310,6 +318,10 @@ export function useSession(input: string): Session {
   const store = storeFor(input);
   useEffect(() => store.start(), [store]);
   return useSyncExternalStore(store.subscribe, store.getSnapshot);
+}
+
+export function lookupMethods(input: string, selectors: string[]) {
+  return stores.get(keyOf(input))?.lookupMethods(selectors);
 }
 
 export function skipAirdrops(input: string) {

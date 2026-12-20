@@ -4,6 +4,7 @@ export type Route =
   | { name: 'home' }
   | { name: 'wallet'; input: string; story: boolean }
   | { name: 'hunt'; input?: string }
+  | { name: 'gas'; input: string }
   | { name: 'about' };
 
 function parse(hash: string): Route {
@@ -11,6 +12,7 @@ function parse(hash: string): Route {
   const parts = path.split('/').filter(Boolean).map(decodeURIComponent);
   if (parts[0] === 'w' && parts[1]) return { name: 'wallet', input: parts[1], story: parts[2] === 'play' };
   if (parts[0] === 'hunt') return { name: 'hunt', input: parts[1] };
+  if (parts[0] === 'gas' && parts[1]) return { name: 'gas', input: parts[1] };
   if (parts[0] === 'about') return { name: 'about' };
   return { name: 'home' };
 }
@@ -40,6 +42,8 @@ export function href(route: Route): string {
       return `#/w/${encodeURIComponent(route.input)}${route.story ? '/play' : ''}`;
     case 'hunt':
       return route.input ? `#/hunt/${encodeURIComponent(route.input)}` : '#/hunt';
+    case 'gas':
+      return `#/gas/${encodeURIComponent(route.input)}`;
     case 'about':
       return '#/about';
   }

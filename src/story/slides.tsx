@@ -7,6 +7,7 @@ import { FAMILY_LABEL } from '../lib/addresses.ts';
 import { ERAS } from '../data/eras.ts';
 import { seriesColor } from '../lib/palette.ts';
 import { methodName } from '../analysis/methods.ts';
+import { buildGasReport, type GasReport } from '../analysis/gas.ts';
 import { useCountUp } from './useCountUp.ts';
 import { useNow } from '../lib/useNow.ts';
 import Rings from '../components/Rings.tsx';
@@ -581,6 +582,28 @@ function Outro({ j, s, onClose }: { j: Journey; s: Session; onClose: () => void 
   );
 }
 
+function GasTier({ r, input }: { r: GasReport; input: string }) {
+  return (
+    <>
+      <Eyebrow>Gas tier</Eyebrow>
+      <p className="mt-10 animate-rise font-display text-[56px] leading-[0.95] text-copper-bright sm:text-[64px]">{r.tier.name}</p>
+      <Body delay={180}>{r.tier.line}</Body>
+      <Spacer />
+      <ul className="space-y-5">
+        {r.badges.slice(0, 3).map((b, i) => (
+          <li key={b.id} className="animate-rise" style={{ animationDelay: `${260 + i * 80}ms` }}>
+            <p className="text-[19px] font-medium">{b.title}</p>
+            <p className="mt-0.5 text-[14px] leading-snug text-mist">{b.line}</p>
+          </li>
+        ))}
+      </ul>
+      <a data-interactive className="link mt-8 mb-2 inline-block animate-fade font-mono text-[13px] text-mist" href={`#/gas/${encodeURIComponent(input)}`}>
+        Full gas report →
+      </a>
+    </>
+  );
+}
+
 /* ---------- assembly ---------- */
 
 export function buildSlides(s: Session, onClose: () => void): SlideDef[] {
@@ -597,6 +620,8 @@ export function buildSlides(s: Session, onClose: () => void): SlideDef[] {
   if (j.chains.some((c) => c.chainId !== 1 && c.earlyPct !== undefined && c.earlyPct < 25)) add('early', glow.verdigrisLow, () => <Early j={j} />, 7500);
   if (j.years.length > 1) add('years', glow.brass, () => <Years j={j} />, 8000);
   if (j.gasUsd > 0) add('gas', glow.copper, () => <Gas j={j} />, 7500);
+  const gasReport = s.data && s.gas ? buildGasReport(s.data, s.gas, { airdrops: s.airdrops, names: s.methodNames }) : null;
+  if (gasReport && gasReport.totalUsd >= 1) add('gas-tier', glow.brass, () => <GasTier r={gasReport} input={s.sample ? 'sample' : s.input} />, 8000);
   if (j.detailedTxs >= 10) add('rhythm', glow.plum, () => <Rhythm j={j} />, 7500);
   if (j.activeDays >= 3 && j.busiestDay) add('bigday', glow.slate, () => <BigDay j={j} />, 7000);
   if (j.topMethods.some((m) => m.method !== '0x')) add('habits', glow.brass, () => <Habits j={j} s={s} />, 7500);
