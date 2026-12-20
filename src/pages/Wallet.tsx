@@ -13,6 +13,7 @@ import ChainTable from '../components/ChainTable.tsx';
 import AirdropTable from '../components/AirdropTable.tsx';
 import Rings from '../components/Rings.tsx';
 import { Section, Stat } from '../components/Section.tsx';
+import StatsStrip from '../components/StatsStrip.tsx';
 import type { Journey } from '../analysis/journey.ts';
 
 export default function Wallet({ input, autoplay }: { input: string; autoplay: boolean }) {
@@ -158,6 +159,8 @@ function Ledger({ session, j, onPlay, onRefresh }: { session: Session; j: Journe
         <Stat label="Spent on fees" value={usd(j.gasUsd, { compact: true })} sub={j.priciest ? `max ${usd(j.priciest.usd)} in one tx` : 'no fee data'} />
         <Stat label="Drops caught" value={int(caught.length)} sub={caught.length ? tickerList(caught.map((c) => c.def.ticker)) : 'none found'} />
       </div>
+
+      <StatsStrip stats={session.stats} airdrops={session.airdrops} />
 
       {unread.length > 0 && (
         <p className="mt-8 rounded-xl border border-ink-700 bg-ink-900/60 px-4 py-3 text-[14px] text-mist">

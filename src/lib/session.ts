@@ -1,4 +1,5 @@
 import { useSyncExternalStore, useEffect } from 'react';
+import { compareWallet, summarize, type StatsResponse } from './stats.ts';
 import { getChain, CHAINS } from './chains.ts';
 import { cachedWallet, crawlWallet, eventKey, type CrawlEvent } from './crawl.ts';
 import { resolveName, reverseName } from './ens.ts';
@@ -34,6 +35,8 @@ export interface Session {
   error?: string;
   sample?: boolean;
   fromCache?: boolean;
+  /** How this wallet compares with the others read here (needs the stats database). */
+  stats?: StatsResponse;
   /** Airdrop lookups finished so far, for the progress line. */
   airdropProgress?: { done: number; total: number };
 }
@@ -142,8 +145,11 @@ class SessionStore {
     await priceAirdrops(results);
     this.set({ airdrops: results, phase: 'ready' });
 
-    // 5. Nice-to-have names; the page is already usable.
-    if (journey && !sample) this.loadNames(journey);
+    // 5. Nice-to-haves; the page is already usable.
+    if (journey && !sample) {
+      this.loadNames(journey);
+      compareWallet(summarize(addresses.map((a) => a.address), journey, results)).then((stats) => stats && this.set({ stats }));
+    }
   }
 
   async fetchClaims(data: WalletData, apiKey?: string) {

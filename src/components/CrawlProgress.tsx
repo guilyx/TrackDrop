@@ -90,7 +90,7 @@ export default function CrawlProgress({ session }: { session: Session }) {
         ))}
       </ul>
       <p className="mt-8 max-w-xl text-[14px] leading-relaxed text-fog">
-        Public explorers are rate-limited, so big wallets take a minute. Everything happens in your browser; results are kept locally for an hour.
+        Public explorers are rate-limited, so big wallets take a minute. The crawl runs in your browser; results are kept locally for an hour.
       </p>
     </div>
   );

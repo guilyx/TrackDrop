@@ -67,6 +67,12 @@ function Report({ session, r }: { session: Session; r: GasReport }) {
         <h1 className="mt-5 font-display text-[52px] leading-[0.95] text-copper-bright sm:text-[84px]">{r.tier.name}</h1>
         <p className="mt-4 max-w-xl text-[18px] leading-relaxed text-mist">{r.tier.line}</p>
         <TierLadder r={r} />
+        {session.stats?.ranks?.gasUsd !== undefined && (
+          <p className="mt-4 text-[15px] text-mist">
+            More gas than <span className="text-verdigris">{Math.round(session.stats.ranks.gasUsd * 100)}%</span> of the{' '}
+            {int(session.stats.n)} other wallets read here.
+          </p>
+        )}
       </header>
 
       <div className="mt-14 grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-5">

@@ -68,7 +68,13 @@ export default function About() {
         </Q>
         <Q q="Privacy">
           <p>
-            Nothing is stored on a server. Results are cached in your browser's local storage for an hour so a refresh doesn't hit the explorers again.
+            The crawl runs in your browser and results are cached in its local storage for an hour, so a refresh doesn't hit the explorers again.
+          </p>
+          <p>
+            Once a wallet is read, a summary goes to TrackDrop's own server to compare it with the others: transaction, chain and active-day
+            counts, first month, gas spent, gas tier, archetype, and each airdrop's status and claimed value. The address is sent only to be turned
+            into a keyed one-way hash, which becomes the row's id; the address itself is never stored. You can stop your wallets being kept in
+            Settings (they are then compared without being saved). Rankings appear once 100 wallets are in.
           </p>
           <p>
             The site shows ads through Google AdSense and counts page views with Google Analytics and Vercel Analytics. Analytics page views are sent

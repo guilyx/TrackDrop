@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { CHAINS } from '../lib/chains.ts';
-import { getEtherscanKey, getSolanaRpc, setEtherscanKey, setSolanaRpc } from '../lib/storage.ts';
+import { getEtherscanKey, getSolanaRpc, getStatsOptOut, setEtherscanKey, setSolanaRpc, setStatsOptOut } from '../lib/storage.ts';
 
 export default function Settings({ open, onClose }: { open: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [key, setKey] = useState(getEtherscanKey);
   const [solRpc, setSolRpc] = useState(getSolanaRpc);
+  const [shareStats, setShareStats] = useState(() => !getStatsOptOut());
 
   useEffect(() => {
     const d = ref.current;
@@ -29,6 +30,7 @@ export default function Settings({ open, onClose }: { open: boolean; onClose: ()
         onSubmit={() => {
           setEtherscanKey(key);
           setSolanaRpc(solRpc);
+          setStatsOptOut(!shareStats);
           onClose();
         }}
       >
@@ -68,6 +70,16 @@ export default function Settings({ open, onClose }: { open: boolean; onClose: ()
             spellCheck={false}
           />
         </label>
+        <h2 className="mt-8 font-display text-3xl">Anonymous stats</h2>
+        <p className="mt-3 text-[15px] leading-relaxed text-mist">
+          Each wallet read here adds a summary to a shared table: counts (transactions, chains, gas, airdrops claimed) and airdrop statuses. That
+          is what the "against other wallets" rankings are made from. The address is turned into a one-way keyed hash and never stored.
+        </p>
+        <label className="mt-4 flex cursor-pointer items-center gap-3 text-[15px]">
+          <input type="checkbox" className="size-4 accent-[var(--color-copper)]" checked={shareStats} onChange={(e) => setShareStats(e.target.checked)} />
+          Add wallets I read to the stats
+        </label>
+        <p className="mt-2 text-[13px] text-fog">Off: your wallets are still compared with the others, but nothing about them is kept.</p>
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <button type="submit" className="btn btn-primary">
             Save

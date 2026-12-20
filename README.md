@@ -50,6 +50,10 @@ If no claim is found, a simplified version of the published criteria is applied 
 
 These are approximations. Projects rarely publish every rule, and many filtered sybils after the fact.
 
+**Gas report.** `#/gas/<wallet>` breaks the same fees down by month, chain and kind of call (from function names), shows the gas prices paid on Ethereum, the five most expensive transactions and the same fees at today's prices. Total gas sets a tier, from "Window Shopper" (under $25) to "Load-Bearing Wallet" ($40k+), and badges pick out patterns in the receipts.
+
+**Rankings.** After a wallet is read, an anonymous summary (counts, gas, airdrop statuses) goes to `/api/stats`, a Vercel Function that stores one row per wallet in Neon Postgres, keyed by a keyed hash of the addresses. It answers with how the wallet compares with the others, once there are 100. Browsers can opt out of being stored in settings. Schema, setup and example queries: [`db/README.md`](db/README.md).
+
 **Caching.** Results are kept in local storage for an hour.
 
 ## Development
@@ -69,13 +73,15 @@ Other scripts: `npm run lint`, `npm test`, `npm run build`, `npm run preview`.
 ## Layout
 
 ```
+api/            stats.ts: the one server function (anonymous rankings)
+db/             stats schema and admin notes
 src/
   lib/          chains, explorer fetching, prices, ENS, routing, session store
-  analysis/     pure functions: journey stats, archetype, airdrop checks, estimator (+ tests)
+  analysis/     pure functions: journey stats, archetype, airdrop checks, gas report, estimator (+ tests)
   data/         past airdrops, farmable list, era captions, sample wallet
   story/        the replay: player, slides, share actions
   components/   charts, tables, layout
-  pages/        home, wallet, airdrops, about
+  pages/        home, wallet, gas, airdrops, about
 ```
 
 ## Keeping the data current

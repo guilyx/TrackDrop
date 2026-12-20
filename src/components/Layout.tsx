@@ -49,8 +49,8 @@ export function Footer() {
       <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
         <div className="max-w-md space-y-2">
           <p className="text-mist">
-            Runs in your browser. Your address is read from public block explorers. The site shows ads and counts visits
-            with Google and Vercel Analytics.
+            Runs in your browser. Your address is read from public block explorers. An anonymous summary of each wallet feeds the
+            rankings (see How it works). The site shows ads and counts visits with Google and Vercel Analytics.
           </p>
           <p>
             Estimates, not financial advice. Eligibility checks are approximations of published criteria.
