@@ -72,6 +72,8 @@ npm run dev
 
 Other scripts: `npm run lint`, `npm test`, `npm run build`, `npm run preview`.
 
+See [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md) before opening a pull request. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+
 ## Layout
 
 ```
